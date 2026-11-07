@@ -330,8 +330,16 @@ function parseDateLabel(rawValue) {
   );
 }
 
+// Misma logica de corte a las 02:00: a esta instancia le restamos
+// BUSINESS_DAY_CUTOFF_HOUR horas antes de mirar que fecha de calendario es,
+// asi una venta/consulta a la 1 de la madrugada todavia cae en el dia
+// comercial de ayer (coincide con el rango que devuelve getStoreDayRangeUtc).
+function toBusinessDayInstant(date) {
+  return new Date(date.getTime() - BUSINESS_DAY_CUTOFF_HOUR * 60 * 60 * 1000);
+}
+
 function getStoreTodayDateLabel() {
-  const parts = getDatePartsInTimeZone(new Date(), STORE_TIME_ZONE);
+  const parts = getDatePartsInTimeZone(toBusinessDayInstant(new Date()), STORE_TIME_ZONE);
   return toDateLabelFromParts(parts.year, parts.month, parts.day);
 }
 
@@ -340,7 +348,7 @@ export function getCurrentStoreDateLabel() {
 }
 
 export function getStoreDateLabelForDate(date = new Date()) {
-  const parts = getDatePartsInTimeZone(date, STORE_TIME_ZONE);
+  const parts = getDatePartsInTimeZone(toBusinessDayInstant(date), STORE_TIME_ZONE);
   return toDateLabelFromParts(parts.year, parts.month, parts.day);
 }
 
@@ -358,6 +366,13 @@ function shiftDateLabel(dateLabel, days) {
   );
 }
 
+// El local sigue operando despues de la medianoche: un turno abierto a la
+// noche (o una venta hecha a la 1 de la madrugada) tiene que seguir contando
+// como el dia comercial anterior, no como uno nuevo. Por eso el "dia" para
+// turno/dashboard no corta a las 00:00 sino a las 02:00 - antes de esa hora
+// seguis en el dia de ayer.
+const BUSINESS_DAY_CUTOFF_HOUR = 2;
+
 function getStoreDayRangeUtc(dateLabel) {
   const normalizedDateLabel = parseDateLabel(dateLabel);
   if (!normalizedDateLabel) {
@@ -369,8 +384,8 @@ function getStoreDayRangeUtc(dateLabel) {
   const [nextYear, nextMonth, nextDay] = nextDateLabel.split('-').map((value) => Number(value));
 
   return {
-    dayStart: getUtcDateForStoreDateTime(year, month, day, 0, 0, 0),
-    dayEnd: getUtcDateForStoreDateTime(nextYear, nextMonth, nextDay, 0, 0, 0),
+    dayStart: getUtcDateForStoreDateTime(year, month, day, BUSINESS_DAY_CUTOFF_HOUR, 0, 0),
+    dayEnd: getUtcDateForStoreDateTime(nextYear, nextMonth, nextDay, BUSINESS_DAY_CUTOFF_HOUR, 0, 0),
     dateLabel: normalizedDateLabel
   };
 }

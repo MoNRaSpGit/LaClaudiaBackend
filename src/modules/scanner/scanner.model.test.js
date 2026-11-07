@@ -260,10 +260,10 @@ describe('normalizeDashboardParams', () => {
     const result = normalizeDashboardParams({ date: '2026-04-30' });
 
     expect(result).toMatchObject({
-      dayStart: '2026-04-30 03:00:00',
-      dayEnd: '2026-05-01 03:00:00',
-      yesterdayStart: '2026-04-29 03:00:00',
-      yesterdayEnd: '2026-04-30 03:00:00',
+      dayStart: '2026-04-30 05:00:00',
+      dayEnd: '2026-05-01 05:00:00',
+      yesterdayStart: '2026-04-29 05:00:00',
+      yesterdayEnd: '2026-04-30 05:00:00',
       dateLabel: '2026-04-30',
       initialCash: 0,
       hasInitialCashOverride: false,
@@ -491,6 +491,13 @@ describe('initial cash preload window helpers', () => {
     const date = new Date('2026-06-28T01:15:00.000Z');
     expect(getStoreDateLabelForDate(date)).toBe('2026-06-27');
     expect(getNextStoreDateLabel(date)).toBe('2026-06-28');
+  });
+
+  it('el dia comercial no cambia a medianoche, corta a las 02:00 locales', () => {
+    // 01:30 en Montevideo (UTC-3) = 04:30 UTC: todavia es el dia de ayer.
+    expect(getStoreDateLabelForDate(new Date('2026-06-28T04:30:00.000Z'))).toBe('2026-06-27');
+    // 02:30 en Montevideo = 05:30 UTC: ya paso el corte, es el dia nuevo.
+    expect(getStoreDateLabelForDate(new Date('2026-06-28T05:30:00.000Z'))).toBe('2026-06-28');
   });
 });
 
