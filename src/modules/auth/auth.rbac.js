@@ -1,6 +1,7 @@
 export const ROLES = Object.freeze({
   ADMIN: 'admin',
-  OPERARIO: 'operario'
+  OPERARIO: 'operario',
+  CAJA2: 'caja2'
 });
 
 export const PERMISSIONS = Object.freeze({
@@ -25,7 +26,11 @@ export const PERMISSIONS = Object.freeze({
   SCANNER_DASHBOARD_READ: 'scanner.dashboard.read',
   SCANNER_PAYMENT_CREATE: 'scanner.payment.create',
   SCANNER_DASHBOARD_UPDATE: 'scanner.dashboard.update',
-  SCANNER_CASH_DEPOSIT_CREATE: 'scanner.cashDeposit.create'
+  SCANNER_CASH_DEPOSIT_CREATE: 'scanner.cashDeposit.create',
+  SUNDAY_ROTATION_READ: 'sunday.rotation.read',
+  SUNDAY_ROTATION_MANAGE: 'sunday.rotation.manage',
+  SCANNER_CART_TRANSFER_CREATE: 'scanner.cartTransfer.create',
+  SCANNER_CART_TRANSFER_MANAGE: 'scanner.cartTransfer.manage'
 });
 
 export const ROLE_PERMISSIONS = Object.freeze({
@@ -51,7 +56,10 @@ export const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.SCANNER_DASHBOARD_READ,
     PERMISSIONS.SCANNER_PAYMENT_CREATE,
     PERMISSIONS.SCANNER_DASHBOARD_UPDATE,
-    PERMISSIONS.SCANNER_CASH_DEPOSIT_CREATE
+    PERMISSIONS.SCANNER_CASH_DEPOSIT_CREATE,
+    PERMISSIONS.SUNDAY_ROTATION_READ,
+    PERMISSIONS.SUNDAY_ROTATION_MANAGE,
+    PERMISSIONS.SCANNER_CART_TRANSFER_MANAGE
   ]),
   [ROLES.OPERARIO]: new Set([
     PERMISSIONS.SCANNER_PRODUCTS_READ,
@@ -69,7 +77,23 @@ export const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.STOCK_REQUEST_READ,
     PERMISSIONS.STOCK_REQUEST_UPDATE,
     PERMISSIONS.STOCK_REQUEST_RESOLVE,
-    PERMISSIONS.SCANNER_PAYMENT_CREATE
+    PERMISSIONS.SCANNER_PAYMENT_CREATE,
+    PERMISSIONS.SUNDAY_ROTATION_READ,
+    PERMISSIONS.SCANNER_CART_TRANSFER_MANAGE
+  ]),
+  // Caja 2 solo escanea/arma el carrito y lo manda a Caja 1 - no cobra, no
+  // ve clientes ni reportes.
+  [ROLES.CAJA2]: new Set([
+    PERMISSIONS.SCANNER_PRODUCTS_READ,
+    PERMISSIONS.SCANNER_PRODUCT_CREATE,
+    PERMISSIONS.SCANNER_PRODUCT_UPDATE,
+    PERMISSIONS.SCANNER_LOOKUP_READ,
+    PERMISSIONS.SCANNER_CART_TRANSFER_CREATE,
+    // Necesario para leer el turno activo (si no hay turno abierto, Caja 2
+    // tampoco puede escanear) - el mismo permiso tambien habilita /sales,
+    // pero la UI de Caja 2 nunca muestra "Cobrar", asi que en la practica no
+    // lo usa.
+    PERMISSIONS.SCANNER_SALE_CREATE
   ])
 });
 

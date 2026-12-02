@@ -3,6 +3,9 @@ import {
   deleteScannerCustomer,
   updateScannerCustomerAllowsAccountSales,
   updateScannerCustomerName,
+  createScannerCartTransfer,
+  listPendingScannerCartTransfers,
+  acceptScannerCartTransfer,
   createScannerProduct,
   createUserStockRequest,
   getScannerCustomerDetail,
@@ -504,6 +507,33 @@ export async function scannerListDiagnosticEventsController(req, res, next) {
       ok: true,
       events
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function scannerCreateCartTransferController(req, res, next) {
+  try {
+    const transfer = await createScannerCartTransfer(req.body || {}, req.auth?.user || {});
+    res.json({ ok: true, transfer });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function scannerListPendingCartTransfersController(_req, res, next) {
+  try {
+    const transfers = await listPendingScannerCartTransfers();
+    res.json({ ok: true, transfers });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function scannerAcceptCartTransferController(req, res, next) {
+  try {
+    const result = await acceptScannerCartTransfer(req.params.id, req.auth?.user || {});
+    res.json({ ok: true, ...result });
   } catch (error) {
     next(error);
   }

@@ -321,6 +321,35 @@ describe('normalizeDashboardInitialCashPayload', () => {
   });
 });
 
+describe('normalizeCartTransferPayload', () => {
+  it('normaliza items validos y calcula el total', async () => {
+    const { normalizeCartTransferPayload } = await import('./scanner.model.js');
+
+    const result = normalizeCartTransferPayload({
+      items: [
+        { id: '44', nombre: 'Yerba', precio_venta: '100.50', quantity: '2', productId: 44 },
+        { id: 'manual-line-123', nombre: 'Manual', precio_venta: 50, quantity: 1, isManual: true }
+      ]
+    });
+
+    expect(result.total_amount).toBe(251);
+    expect(result.items).toEqual([
+      { id: '44', productId: 44, isManual: false, nombre: 'Yerba', precio_venta: 100.5, quantity: 2, lineTotal: 201 },
+      { id: 'manual-line-123', productId: null, isManual: true, nombre: 'Manual', precio_venta: 50, quantity: 1, lineTotal: 50 }
+    ]);
+  });
+
+  it('rechaza carritos vacios', async () => {
+    const { normalizeCartTransferPayload } = await import('./scanner.model.js');
+    expect(() => normalizeCartTransferPayload({ items: [] })).toThrow('El carrito a enviar debe incluir al menos un item');
+  });
+
+  it('rechaza items sin nombre', async () => {
+    const { normalizeCartTransferPayload } = await import('./scanner.model.js');
+    expect(() => normalizeCartTransferPayload({ items: [{ precio_venta: 10, quantity: 1 }] })).toThrow('nombre requerido');
+  });
+});
+
 describe('normalizeSalePayload', () => {
   it('normalizes valid sale items and totals', () => {
     const result = normalizeSalePayload({

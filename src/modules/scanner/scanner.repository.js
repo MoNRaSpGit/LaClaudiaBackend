@@ -2031,3 +2031,72 @@ export async function markStockRequestResolved(requestId, resolvedByUserId) {
 
   return Number(result?.affectedRows || 0);
 }
+
+function mapCartTransferRow(row) {
+  const items = typeof row.items_json === 'string' ? JSON.parse(row.items_json) : row.items_json;
+  return {
+    id: Number(row.id),
+    items: Array.isArray(items) ? items : [],
+    totalAmount: Number(row.total_amount || 0),
+    status: row.status,
+    createdByUserId: row.created_by_user_id != null ? Number(row.created_by_user_id) : null,
+    acceptedByUserId: row.accepted_by_user_id != null ? Number(row.accepted_by_user_id) : null,
+    createdAt: row.created_at || null,
+    acceptedAt: row.accepted_at || null
+  };
+}
+
+export async function createCartTransfer({ items, totalAmount, createdByUserId }) {
+  const pool = getDbPoolOrThrow();
+  const [result] = await pool.query(
+    `
+      INSERT INTO scanner_cart_transfers (items_json, total_amount, status, created_by_user_id)
+      VALUES (?, ?, 'pending', ?)
+    `,
+    [JSON.stringify(items), totalAmount, createdByUserId]
+  );
+  return Number(result?.insertId || 0);
+}
+
+export async function listPendingCartTransfers() {
+  const pool = getDbPoolOrThrow();
+  const [rows] = await pool.query(
+    `
+      SELECT id, items_json, total_amount, status, created_by_user_id, accepted_by_user_id, created_at, accepted_at
+      FROM scanner_cart_transfers
+      WHERE status = 'pending'
+      ORDER BY id ASC
+    `
+  );
+  return rows.map(mapCartTransferRow);
+}
+
+export async function findCartTransferById(transferId) {
+  const pool = getDbPoolOrThrow();
+  const [rows] = await pool.query(
+    `
+      SELECT id, items_json, total_amount, status, created_by_user_id, accepted_by_user_id, created_at, accepted_at
+      FROM scanner_cart_transfers
+      WHERE id = ?
+      LIMIT 1
+    `,
+    [transferId]
+  );
+  return rows.length ? mapCartTransferRow(rows[0]) : null;
+}
+
+// Solo acepta si todavia estaba pending (evita que dos "Caja 1" la acepten
+// dos veces si por error hay mas de una sesion de operario abierta a la vez).
+export async function acceptCartTransfer(transferId, acceptedByUserId) {
+  const pool = getDbPoolOrThrow();
+  const [result] = await pool.query(
+    `
+      UPDATE scanner_cart_transfers
+      SET status = 'accepted', accepted_by_user_id = ?, accepted_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND status = 'pending'
+      LIMIT 1
+    `,
+    [acceptedByUserId, transferId]
+  );
+  return Number(result?.affectedRows || 0) > 0;
+}

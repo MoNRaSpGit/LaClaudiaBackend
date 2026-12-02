@@ -58,7 +58,10 @@ import {
   upsertDashboardNextDayPreloadByDate,
   updateStockRequest,
   updateProductById,
-  openScannerShift
+  openScannerShift,
+  createCartTransfer,
+  listPendingCartTransfers,
+  acceptCartTransfer
 } from './scanner.repository.js';
 import {
   annotateAccountSalesSettlement,
@@ -90,7 +93,8 @@ import {
   normalizeShiftType,
   SHIFT_TYPES,
   normalizeStockRequestPayload,
-  normalizeStockRequestUpdatePayload
+  normalizeStockRequestUpdatePayload,
+  normalizeCartTransferPayload
 } from './scanner.model.js';
 
 function resolveThumbnailUrl(rawImage) {
@@ -1917,4 +1921,44 @@ export async function getScannerDiagnosticEvents(rawLimit) {
       }
     };
   });
+}
+
+export async function createScannerCartTransfer(rawPayload, authUser = {}) {
+  const normalized = normalizeCartTransferPayload(rawPayload);
+  const createdByUserId = Number(authUser?.id) || null;
+
+  const transferId = await createCartTransfer({
+    items: normalized.items,
+    totalAmount: normalized.total_amount,
+    createdByUserId
+  });
+
+  return {
+    id: transferId,
+    items: normalized.items,
+    totalAmount: normalized.total_amount
+  };
+}
+
+export async function listPendingScannerCartTransfers() {
+  return listPendingCartTransfers();
+}
+
+export async function acceptScannerCartTransfer(rawTransferId, authUser = {}) {
+  const transferId = Number(rawTransferId);
+  if (!Number.isInteger(transferId) || transferId <= 0) {
+    const error = new Error('transferId invalido');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const acceptedByUserId = Number(authUser?.id) || null;
+  const accepted = await acceptCartTransfer(transferId, acceptedByUserId);
+  if (!accepted) {
+    const error = new Error('La transferencia ya no esta disponible (ya fue aceptada o no existe)');
+    error.statusCode = 409;
+    throw error;
+  }
+
+  return { id: transferId };
 }
