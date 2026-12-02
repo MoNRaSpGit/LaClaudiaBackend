@@ -27,8 +27,6 @@ export const PERMISSIONS = Object.freeze({
   SCANNER_PAYMENT_CREATE: 'scanner.payment.create',
   SCANNER_DASHBOARD_UPDATE: 'scanner.dashboard.update',
   SCANNER_CASH_DEPOSIT_CREATE: 'scanner.cashDeposit.create',
-  SUNDAY_ROTATION_READ: 'sunday.rotation.read',
-  SUNDAY_ROTATION_MANAGE: 'sunday.rotation.manage',
   SCANNER_CART_TRANSFER_CREATE: 'scanner.cartTransfer.create',
   SCANNER_CART_TRANSFER_MANAGE: 'scanner.cartTransfer.manage'
 });
@@ -57,8 +55,6 @@ export const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.SCANNER_PAYMENT_CREATE,
     PERMISSIONS.SCANNER_DASHBOARD_UPDATE,
     PERMISSIONS.SCANNER_CASH_DEPOSIT_CREATE,
-    PERMISSIONS.SUNDAY_ROTATION_READ,
-    PERMISSIONS.SUNDAY_ROTATION_MANAGE,
     PERMISSIONS.SCANNER_CART_TRANSFER_MANAGE
   ]),
   [ROLES.OPERARIO]: new Set([
@@ -78,7 +74,6 @@ export const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.STOCK_REQUEST_UPDATE,
     PERMISSIONS.STOCK_REQUEST_RESOLVE,
     PERMISSIONS.SCANNER_PAYMENT_CREATE,
-    PERMISSIONS.SUNDAY_ROTATION_READ,
     PERMISSIONS.SCANNER_CART_TRANSFER_MANAGE
   ]),
   // Caja 2 solo escanea/arma el carrito y lo manda a Caja 1 - no cobra, no

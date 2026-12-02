@@ -525,41 +525,6 @@ async function ensureTables(pool) {
   console.log('[core-schema] tabla stock_request_items lista');
 
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS sunday_rotation_employees (
-      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-      name VARCHAR(120) NOT NULL,
-      sort_order INT NOT NULL,
-      is_active TINYINT(1) NOT NULL DEFAULT 1,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      PRIMARY KEY (id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-  `);
-  console.log('[core-schema] tabla sunday_rotation_employees lista');
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS sunday_rotation_anchor (
-      id TINYINT UNSIGNED NOT NULL,
-      anchor_date DATE NOT NULL,
-      anchor_employee_id BIGINT UNSIGNED NOT NULL,
-      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      PRIMARY KEY (id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-  `);
-  console.log('[core-schema] tabla sunday_rotation_anchor lista');
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS sunday_rotation_overrides (
-      rotation_date DATE NOT NULL,
-      employee_id BIGINT UNSIGNED NOT NULL,
-      note VARCHAR(200) NULL,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      PRIMARY KEY (rotation_date)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-  `);
-  console.log('[core-schema] tabla sunday_rotation_overrides lista');
-
-  await pool.query(`
     CREATE TABLE IF NOT EXISTS scanner_cart_transfers (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
       items_json JSON NOT NULL,
@@ -593,50 +558,6 @@ async function ensureCaja2Account(pool) {
     [passwordHash]
   );
   console.log('[core-schema] cuenta caja2 asegurada');
-}
-
-// Datos de arranque de ejemplo (nombres genericos, se editan desde la UI):
-// sin esto la pantalla de Domingo queda vacia la primera vez que se despliega.
-// Todo corre dentro de una transaccion e INSERT ... SELECT NOT EXISTS, asi que
-// es seguro ejecutarlo en cada arranque: si ya hay empleadas o un ancla
-// cargada, no hace nada.
-async function ensureSundayRotationSeed(pool) {
-  const [employeeRows] = await pool.query('SELECT COUNT(*) AS count FROM sunday_rotation_employees');
-  if (Number(employeeRows[0]?.count || 0) > 0) {
-    return;
-  }
-
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-
-    const [insertResult] = await connection.query(
-      `
-        INSERT INTO sunday_rotation_employees (name, sort_order, is_active)
-        VALUES ('Ana', 0, 1), ('Maria', 1, 1), ('Pamela', 2, 1)
-      `
-    );
-    const firstEmployeeId = Number(insertResult?.insertId || 0);
-
-    // Ancla de ejemplo: el domingo 2026-11-15 le toca a la primera empleada
-    // del orden (Ana). Totalmente editable despues desde la UI de admin.
-    await connection.query(
-      `
-        INSERT INTO sunday_rotation_anchor (id, anchor_date, anchor_employee_id)
-        VALUES (1, '2026-11-15', ?)
-        ON DUPLICATE KEY UPDATE anchor_date = anchor_date
-      `,
-      [firstEmployeeId]
-    );
-
-    await connection.commit();
-    console.log('[core-schema] seed de sunday_rotation cargado (Ana, Maria, Pamela)');
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
 }
 
 async function ensureConstraintsAndIndexes(pool) {
@@ -960,7 +881,6 @@ export async function ensureCoreSchema({ closePool = true } = {}) {
   await ensureConstraintsAndIndexes(pool);
   await ensureBootstrapAdmin(pool);
   await ensureCaja2Account(pool);
-  await ensureSundayRotationSeed(pool);
   if (closePool) {
     await pool.end();
   }

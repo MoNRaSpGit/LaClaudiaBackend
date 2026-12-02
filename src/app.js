@@ -4,7 +4,6 @@ import healthRoutes from './modules/health/health.routes.js';
 import scannerRoutes from './modules/scanner/scanner.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import s2pingRoutes from './modules/s2ping/s2ping.routes.js';
-import sundayRoutes from './modules/sunday/sunday.routes.js';
 import { env } from './config/env.js';
 
 export function createApp() {
@@ -42,7 +41,6 @@ export function createApp() {
   app.use('/api', authRoutes);
   app.use('/api/scanner', scannerRoutes);
   app.use('/api/s2ping', s2pingRoutes);
-  app.use('/api/sunday', sundayRoutes);
 
   app.use((error, _req, res, _next) => {
     const explicitStatus = Number(error?.statusCode || error?.status || 0);
