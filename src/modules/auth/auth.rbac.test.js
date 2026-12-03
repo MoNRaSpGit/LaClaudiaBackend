@@ -30,10 +30,11 @@ describe('roleHasPermission', () => {
     expect(roleHasPermission(ROLES.OPERARIO, PERMISSIONS.STOCK_REQUEST_RESOLVE)).toBe(true);
   });
 
-  it('allows caja2 to scan and enviar a caja 1, pero no a cobrar ni ver clientes', () => {
+  it('allows caja2 to scan, buscar clientes y enviar a caja 1, pero no a cobrar ni administrar transferencias', () => {
     expect(roleHasPermission(ROLES.CAJA2, PERMISSIONS.SCANNER_LOOKUP_READ)).toBe(true);
     expect(roleHasPermission(ROLES.CAJA2, PERMISSIONS.SCANNER_CART_TRANSFER_CREATE)).toBe(true);
-    expect(roleHasPermission(ROLES.CAJA2, PERMISSIONS.CUSTOMER_READ)).toBe(false);
+    expect(roleHasPermission(ROLES.CAJA2, PERMISSIONS.CUSTOMER_READ)).toBe(true);
+    expect(roleHasPermission(ROLES.CAJA2, PERMISSIONS.CUSTOMER_CREATE)).toBe(false);
     expect(roleHasPermission(ROLES.CAJA2, PERMISSIONS.SCANNER_PAYMENT_CREATE)).toBe(false);
     expect(roleHasPermission(ROLES.CAJA2, PERMISSIONS.SCANNER_CART_TRANSFER_MANAGE)).toBe(false);
   });

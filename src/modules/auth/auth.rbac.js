@@ -84,6 +84,10 @@ export const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.SCANNER_PRODUCT_UPDATE,
     PERMISSIONS.SCANNER_LOOKUP_READ,
     PERMISSIONS.SCANNER_CART_TRANSFER_CREATE,
+    // Mismo checkout que Caja 1: necesita poder buscar clientes para
+    // puntos y para cuenta corriente (no crea ni edita clientes, eso sigue
+    // siendo la pantalla de Clientes).
+    PERMISSIONS.CUSTOMER_READ,
     // Necesario para leer el turno activo (si no hay turno abierto, Caja 2
     // tampoco puede escanear) - el mismo permiso tambien habilita /sales,
     // pero la UI de Caja 2 nunca muestra "Cobrar", asi que en la practica no
