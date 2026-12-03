@@ -275,7 +275,7 @@ describe('approveScannerCartTransfer', () => {
       total_amount: 200
     }));
     expect(setCartTransferSaleId).toHaveBeenCalledWith(5, 900);
-    expect(result).toEqual({ id: 5, saleId: 900 });
+    expect(result).toMatchObject({ id: 5, saleId: 900, totalAmount: 200, paymentMethod: 'efectivo' });
   });
 
   it('reaprueba una transferencia rechazada (mismo flujo que aprobar)', async () => {
@@ -286,7 +286,7 @@ describe('approveScannerCartTransfer', () => {
 
     const result = await approveScannerCartTransfer(5, { id: 14 });
 
-    expect(result).toEqual({ id: 5, saleId: 901 });
+    expect(result).toMatchObject({ id: 5, saleId: 901 });
   });
 
   it('rechaza aprobar una transferencia ya aceptada, sin tocar turno ni cliente', async () => {

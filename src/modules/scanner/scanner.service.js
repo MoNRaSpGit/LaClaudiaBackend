@@ -2058,7 +2058,20 @@ export async function approveScannerCartTransfer(rawTransferId, authUser = {}) {
 
   await setCartTransferSaleId(transferId, sale.id);
 
-  return { id: transferId, saleId: sale.id };
+  // Se devuelve todo lo necesario para que Caja 1 imprima el ticket y abra
+  // el cajon (si corresponde) apenas se aprueba, igual que si hubiera
+  // cobrado ella misma.
+  return {
+    id: transferId,
+    saleId: sale.id,
+    items: transfer.items,
+    totalAmount: transfer.totalAmount,
+    paymentMethod: transfer.paymentMethod,
+    customerId: transfer.customerId,
+    pointsUsed: transfer.pointsUsed,
+    pointsEarned,
+    createdAt: sale.created_at
+  };
 }
 
 export async function rejectScannerCartTransfer(rawTransferId, authUser = {}) {
