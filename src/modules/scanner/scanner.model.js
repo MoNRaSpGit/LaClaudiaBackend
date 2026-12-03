@@ -504,67 +504,6 @@ export function normalizeSalePayload(rawPayload) {
   };
 }
 
-// Carrito que Caja 2 manda a Caja 1 (ver scanner_cart_transfers). Es mas
-// simple que una venta: no tiene medio de pago ni cliente - eso lo define
-// Caja 1 recien cuando cobra, despues de sumar estos items a su carrito.
-export function normalizeCartTransferPayload(rawPayload) {
-  const payload = rawPayload || {};
-  const rawItems = Array.isArray(payload.items) ? payload.items : [];
-
-  if (!rawItems.length) {
-    const error = new Error('El carrito a enviar debe incluir al menos un item');
-    error.statusCode = 400;
-    throw error;
-  }
-
-  const items = rawItems.map((item, index) => {
-    const productName = String(item?.nombre || '').trim();
-    if (!productName) {
-      const error = new Error(`Item #${index + 1}: nombre requerido`);
-      error.statusCode = 400;
-      throw error;
-    }
-
-    const unitPrice = normalizeMoney(item?.precio_venta);
-    if (unitPrice === null) {
-      const error = new Error(`Item #${index + 1}: precio_venta invalido`);
-      error.statusCode = 400;
-      throw error;
-    }
-
-    const quantity = normalizeQuantity(item?.quantity);
-    if (quantity === null) {
-      const error = new Error(`Item #${index + 1}: quantity invalida`);
-      error.statusCode = 400;
-      throw error;
-    }
-
-    const isManual = Boolean(item?.isManual);
-    const productId = isManual ? null : normalizeOptionalInteger(item?.productId);
-    // El id del lado de Caja 2 se preserva tal cual (no es un id de DB, es la
-    // key de carrito del otro lado) para que Caja 1 pueda sumar cantidades si
-    // el mismo producto real ya esta en su carrito.
-    const id = String(item?.id || '').trim() || `transfer-item-${index}`;
-
-    return {
-      id,
-      productId,
-      isManual,
-      nombre: productName,
-      precio_venta: unitPrice,
-      quantity,
-      lineTotal: Number((unitPrice * quantity).toFixed(2))
-    };
-  });
-
-  const totalAmount = Number(items.reduce((acc, item) => acc + item.lineTotal, 0).toFixed(2));
-
-  return {
-    items,
-    total_amount: totalAmount
-  };
-}
-
 export function getNextStoreDateLabel(date = new Date()) {
   return shiftDateLabel(getStoreDateLabelForDate(date), 1);
 }

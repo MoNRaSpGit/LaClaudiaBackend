@@ -61,7 +61,12 @@ import {
   openScannerShift,
   createCartTransfer,
   listPendingCartTransfers,
-  acceptCartTransfer
+  listCartTransfersHistory,
+  findCartTransferById,
+  claimCartTransferForApproval,
+  revertCartTransferApproval,
+  setCartTransferSaleId,
+  rejectCartTransfer
 } from './scanner.repository.js';
 import {
   annotateAccountSalesSettlement,
@@ -93,8 +98,7 @@ import {
   normalizeShiftType,
   SHIFT_TYPES,
   normalizeStockRequestPayload,
-  normalizeStockRequestUpdatePayload,
-  normalizeCartTransferPayload
+  normalizeStockRequestUpdatePayload
 } from './scanner.model.js';
 
 function resolveThumbnailUrl(rawImage) {
@@ -1923,20 +1927,29 @@ export async function getScannerDiagnosticEvents(rawLimit) {
   });
 }
 
+// Caja 2 ahora arma una venta completa (igual que Caja 1: cliente, medio de
+// pago, puntos) y la manda a aprobar en vez de cobrarla directamente - por
+// eso reusa la misma validacion que una venta real (normalizeSalePayload),
+// solo que no hace falta turno abierto todavia (eso se exige recien al
+// aprobar, que es cuando se crea la venta de verdad).
 export async function createScannerCartTransfer(rawPayload, authUser = {}) {
-  const normalized = normalizeCartTransferPayload(rawPayload);
+  const normalized = normalizeSalePayload(rawPayload);
   const createdByUserId = Number(authUser?.id) || null;
 
   const transferId = await createCartTransfer({
     items: normalized.items,
     totalAmount: normalized.total_amount,
+    paymentMethod: normalized.sale_payment_method,
+    customerId: normalized.customer_id,
+    pointsUsed: normalized.points_used,
     createdByUserId
   });
 
   return {
     id: transferId,
     items: normalized.items,
-    totalAmount: normalized.total_amount
+    totalAmount: normalized.total_amount,
+    paymentMethod: normalized.sale_payment_method
   };
 }
 
@@ -1944,18 +1957,117 @@ export async function listPendingScannerCartTransfers() {
   return listPendingCartTransfers();
 }
 
-export async function acceptScannerCartTransfer(rawTransferId, authUser = {}) {
+export async function listScannerCartTransfersHistory() {
+  return listCartTransfersHistory();
+}
+
+function normalizeTransferId(rawTransferId) {
   const transferId = Number(rawTransferId);
   if (!Number.isInteger(transferId) || transferId <= 0) {
     const error = new Error('transferId invalido');
     error.statusCode = 400;
     throw error;
   }
+  return transferId;
+}
 
-  const acceptedByUserId = Number(authUser?.id) || null;
-  const accepted = await acceptCartTransfer(transferId, acceptedByUserId);
-  if (!accepted) {
-    const error = new Error('La transferencia ya no esta disponible (ya fue aceptada o no existe)');
+// Aprobar (o reaprobar un rechazo por error) crea la venta de verdad, igual
+// que si Caja 1 la hubiera cobrado ella misma: mismo turno, misma validacion
+// de cliente/cuenta corriente que registerScannerSale.
+export async function approveScannerCartTransfer(rawTransferId, authUser = {}) {
+  const transferId = normalizeTransferId(rawTransferId);
+  const approvedByUserId = Number(authUser?.id) || null;
+
+  const transfer = await findCartTransferById(transferId);
+  if (!transfer || transfer.status === 'accepted') {
+    const error = new Error('La transferencia ya no esta disponible para aprobar (ya fue aprobada o no existe)');
+    error.statusCode = 409;
+    throw error;
+  }
+
+  // Se valida turno/cliente ANTES de reclamar la transferencia: si algo de
+  // esto falla no se toca el estado de la transferencia, y sigue pudiendose
+  // reintentar tal cual (pending o rejected, segun estaba).
+  const businessDate = getCurrentStoreDateLabel();
+  const activeShift = await findOpenScannerShiftByDate(businessDate);
+
+  if (!activeShift) {
+    const error = new Error('Abrir turno antes de aprobar');
+    error.statusCode = 409;
+    error.code = 'SHIFT_CLOSED';
+    throw error;
+  }
+
+  if (transfer.customerId) {
+    const customer = await findCustomerById(transfer.customerId);
+    if (!customer || !Number(customer.is_active || 0)) {
+      const error = new Error('Cliente no encontrado o inactivo');
+      error.statusCode = 400;
+      throw error;
+    }
+    if (transfer.paymentMethod === 'cuenta' && !Number(customer.allows_account_sales || 0)) {
+      const error = new Error('Este cliente no tiene habilitada la cuenta corriente');
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
+  // Recien aca se "reclama": si dos aprobaciones llegan casi juntas, solo una
+  // gana esta carrera y la otra corta aca con 409 sin crear una venta doble.
+  const claimed = await claimCartTransferForApproval(transferId, approvedByUserId);
+  if (!claimed) {
+    const error = new Error('La transferencia ya no esta disponible para aprobar (ya fue aprobada o no existe)');
+    error.statusCode = 409;
+    throw error;
+  }
+
+  const itemsCount = transfer.items.reduce((acc, item) => acc + Number(item.quantity || 0), 0);
+  const pointsEarned = transfer.customerId
+    ? Math.round((transfer.totalAmount - transfer.pointsUsed) / 100)
+    : 0;
+
+  const salePayload = {
+    external_id: `caja2-transfer-${transfer.id}`,
+    user_id: approvedByUserId,
+    sale_payment_method: transfer.paymentMethod,
+    customer_id: transfer.customerId,
+    notes: null,
+    items_count: itemsCount,
+    total_amount: transfer.totalAmount,
+    points_used: transfer.pointsUsed,
+    points_earned: pointsEarned,
+    items: transfer.items,
+    shift_id: activeShift.id
+  };
+
+  let sale;
+  try {
+    sale = await createSaleTicket(salePayload);
+  } catch (error) {
+    // No pudo crearse la venta pese a haber reclamado la transferencia (caso
+    // raro): la devolvemos a su estado anterior para que se pueda reintentar,
+    // en vez de dejarla "aprobada" sin ninguna venta real detras.
+    await revertCartTransferApproval(transferId, transfer.status);
+    if (error?.code === 'ER_DUP_ENTRY') {
+      const duplicateError = new Error('Esta transferencia ya fue aprobada antes');
+      duplicateError.statusCode = 409;
+      throw duplicateError;
+    }
+    throw error;
+  }
+
+  await setCartTransferSaleId(transferId, sale.id);
+
+  return { id: transferId, saleId: sale.id };
+}
+
+export async function rejectScannerCartTransfer(rawTransferId, authUser = {}) {
+  const transferId = normalizeTransferId(rawTransferId);
+  const rejectedByUserId = Number(authUser?.id) || null;
+
+  const rejected = await rejectCartTransfer(transferId, rejectedByUserId);
+  if (!rejected) {
+    const error = new Error('La transferencia ya no esta pendiente (ya fue aprobada o rechazada)');
     error.statusCode = 409;
     throw error;
   }

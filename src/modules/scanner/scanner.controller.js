@@ -5,7 +5,9 @@ import {
   updateScannerCustomerName,
   createScannerCartTransfer,
   listPendingScannerCartTransfers,
-  acceptScannerCartTransfer,
+  listScannerCartTransfersHistory,
+  approveScannerCartTransfer,
+  rejectScannerCartTransfer,
   createScannerProduct,
   createUserStockRequest,
   getScannerCustomerDetail,
@@ -530,9 +532,27 @@ export async function scannerListPendingCartTransfersController(_req, res, next)
   }
 }
 
-export async function scannerAcceptCartTransferController(req, res, next) {
+export async function scannerListCartTransfersHistoryController(_req, res, next) {
   try {
-    const result = await acceptScannerCartTransfer(req.params.id, req.auth?.user || {});
+    const transfers = await listScannerCartTransfersHistory();
+    res.json({ ok: true, transfers });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function scannerApproveCartTransferController(req, res, next) {
+  try {
+    const result = await approveScannerCartTransfer(req.params.id, req.auth?.user || {});
+    res.json({ ok: true, ...result });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function scannerRejectCartTransferController(req, res, next) {
+  try {
+    const result = await rejectScannerCartTransfer(req.params.id, req.auth?.user || {});
     res.json({ ok: true, ...result });
   } catch (error) {
     next(error);

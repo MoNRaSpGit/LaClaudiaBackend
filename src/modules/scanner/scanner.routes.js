@@ -11,7 +11,9 @@ import {
   scannerUpdateCustomerNameController,
   scannerCreateCartTransferController,
   scannerListPendingCartTransfersController,
-  scannerAcceptCartTransferController,
+  scannerListCartTransfersHistoryController,
+  scannerApproveCartTransferController,
+  scannerRejectCartTransferController,
   scannerCreateProductController,
   scannerCreatePaymentController,
   scannerCreateSaleController,
@@ -54,7 +56,9 @@ router.patch('/customers/:id/account-flag', requirePermission(PERMISSIONS.CUSTOM
 router.patch('/customers/:id/name', requirePermission(PERMISSIONS.CUSTOMER_NAME_UPDATE), scannerUpdateCustomerNameController);
 router.post('/cart-transfers', requirePermission(PERMISSIONS.SCANNER_CART_TRANSFER_CREATE), scannerCreateCartTransferController);
 router.get('/cart-transfers/pending', requirePermission(PERMISSIONS.SCANNER_CART_TRANSFER_MANAGE), scannerListPendingCartTransfersController);
-router.patch('/cart-transfers/:id/accept', requirePermission(PERMISSIONS.SCANNER_CART_TRANSFER_MANAGE), scannerAcceptCartTransferController);
+router.get('/cart-transfers/history', requirePermission(PERMISSIONS.SCANNER_DASHBOARD_READ), scannerListCartTransfersHistoryController);
+router.patch('/cart-transfers/:id/approve', requirePermission(PERMISSIONS.SCANNER_CART_TRANSFER_MANAGE), scannerApproveCartTransferController);
+router.patch('/cart-transfers/:id/reject', requirePermission(PERMISSIONS.SCANNER_CART_TRANSFER_MANAGE), scannerRejectCartTransferController);
 router.post('/customers/:id/payments', requirePermission(PERMISSIONS.CUSTOMER_PAYMENT_CREATE), scannerCreateCustomerAccountPaymentController);
 router.post('/products', requirePermission(PERMISSIONS.SCANNER_PRODUCT_CREATE), scannerCreateProductController);
 router.put('/products/:id', requirePermission(PERMISSIONS.SCANNER_PRODUCT_UPDATE), scannerUpdateProductController);

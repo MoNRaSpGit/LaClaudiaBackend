@@ -117,6 +117,72 @@ async function ensureAuthUsersRoleCaja2Enum(pool) {
   console.log('[core-schema] auth_users.role ajustado (agregado caja2)');
 }
 
+// Caja 2 ahora manda una venta completa para aprobar (no solo items sueltos):
+// medio de pago, cliente y puntos. Caja 1/admin aprueban o rechazan, y un
+// rechazo se puede reaprobar despues desde Panel de Control.
+async function ensureScannerCartTransferApprovalColumns(pool) {
+  await ensureColumn(
+    pool,
+    'scanner_cart_transfers',
+    'payment_method',
+    `
+      ALTER TABLE scanner_cart_transfers
+      ADD COLUMN payment_method ENUM('efectivo', 'tarjeta', 'cuenta') NULL
+      AFTER total_amount
+    `
+  );
+  await ensureColumn(
+    pool,
+    'scanner_cart_transfers',
+    'customer_id',
+    `
+      ALTER TABLE scanner_cart_transfers
+      ADD COLUMN customer_id BIGINT UNSIGNED NULL
+      AFTER payment_method
+    `
+  );
+  await ensureColumn(
+    pool,
+    'scanner_cart_transfers',
+    'points_used',
+    `
+      ALTER TABLE scanner_cart_transfers
+      ADD COLUMN points_used INT UNSIGNED NOT NULL DEFAULT 0
+      AFTER customer_id
+    `
+  );
+  await ensureColumn(
+    pool,
+    'scanner_cart_transfers',
+    'sale_id',
+    `
+      ALTER TABLE scanner_cart_transfers
+      ADD COLUMN sale_id BIGINT UNSIGNED NULL
+      AFTER accepted_by_user_id
+    `
+  );
+  await ensureColumn(
+    pool,
+    'scanner_cart_transfers',
+    'rejected_by_user_id',
+    `
+      ALTER TABLE scanner_cart_transfers
+      ADD COLUMN rejected_by_user_id BIGINT UNSIGNED NULL
+      AFTER sale_id
+    `
+  );
+  await ensureColumn(
+    pool,
+    'scanner_cart_transfers',
+    'rejected_at',
+    `
+      ALTER TABLE scanner_cart_transfers
+      ADD COLUMN rejected_at DATETIME NULL
+      AFTER rejected_by_user_id
+    `
+  );
+}
+
 async function ensureSalesTicketPaymentMethodColumn(pool) {
   await ensureColumn(
     pool,
@@ -562,6 +628,7 @@ async function ensureCaja2Account(pool) {
 
 async function ensureConstraintsAndIndexes(pool) {
   await ensureAuthUsersRoleCaja2Enum(pool);
+  await ensureScannerCartTransferApprovalColumns(pool);
   await ensureSalesTicketCustomerColumn(pool);
   await ensureSalesTicketPaymentMethodColumn(pool);
   await ensureSalesTicketShiftColumn(pool);

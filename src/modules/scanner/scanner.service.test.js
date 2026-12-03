@@ -6,15 +6,39 @@ vi.mock('./scanner.repository.js', async () => {
   return {
     ...actual,
     closeScannerShift: vi.fn(),
-    findScannerShiftById: vi.fn()
+    findScannerShiftById: vi.fn(),
+    createCartTransfer: vi.fn(),
+    findCartTransferById: vi.fn(),
+    claimCartTransferForApproval: vi.fn(),
+    revertCartTransferApproval: vi.fn(),
+    setCartTransferSaleId: vi.fn(),
+    rejectCartTransfer: vi.fn(),
+    findOpenScannerShiftByDate: vi.fn(),
+    findCustomerById: vi.fn(),
+    createSaleTicket: vi.fn()
   };
 });
 
 import {
   closeScannerShift as closeScannerShiftRepo,
-  findScannerShiftById
+  findScannerShiftById,
+  createCartTransfer,
+  findCartTransferById,
+  claimCartTransferForApproval,
+  revertCartTransferApproval,
+  setCartTransferSaleId,
+  rejectCartTransfer,
+  findOpenScannerShiftByDate,
+  findCustomerById,
+  createSaleTicket
 } from './scanner.repository.js';
-import { buildShiftSummary, closeScannerShiftForUser } from './scanner.service.js';
+import {
+  buildShiftSummary,
+  closeScannerShiftForUser,
+  createScannerCartTransfer,
+  approveScannerCartTransfer,
+  rejectScannerCartTransfer
+} from './scanner.service.js';
 
 describe('buildShiftSummary - cobros de cuenta en efectivo dentro de la caja del turno', () => {
   function openShiftRow(overrides = {}) {
@@ -181,5 +205,159 @@ describe('closeScannerShiftForUser', () => {
       message: 'usuario autenticado invalido',
       statusCode: 401
     });
+  });
+});
+
+describe('createScannerCartTransfer', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('normaliza la venta completa (igual que una venta real) y la guarda como pending', async () => {
+    createCartTransfer.mockResolvedValue(77);
+
+    const result = await createScannerCartTransfer({
+      paymentMethod: 'efectivo',
+      items: [{ nombre: 'Yerba', precio_venta: 100, quantity: 2 }]
+    }, { id: 9 });
+
+    expect(createCartTransfer).toHaveBeenCalledWith({
+      items: [{
+        product_id: null,
+        is_manual: 0,
+        product_name: 'Yerba',
+        unit_price: 100,
+        quantity: 2,
+        line_total: 200,
+        thumbnail_url: null
+      }],
+      totalAmount: 200,
+      paymentMethod: 'efectivo',
+      customerId: null,
+      pointsUsed: 0,
+      createdByUserId: 9
+    });
+    expect(result).toEqual({ id: 77, items: expect.any(Array), totalAmount: 200, paymentMethod: 'efectivo' });
+  });
+});
+
+describe('approveScannerCartTransfer', () => {
+  function pendingTransfer(overrides = {}) {
+    return {
+      id: 5,
+      items: [{ product_id: null, is_manual: 0, product_name: 'Yerba', unit_price: 100, quantity: 2, line_total: 200 }],
+      totalAmount: 200,
+      paymentMethod: 'efectivo',
+      customerId: null,
+      pointsUsed: 0,
+      status: 'pending',
+      ...overrides
+    };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('aprueba, crea la venta con el turno activo y linkea el sale_id', async () => {
+    findCartTransferById.mockResolvedValue(pendingTransfer());
+    findOpenScannerShiftByDate.mockResolvedValue({ id: 501 });
+    claimCartTransferForApproval.mockResolvedValue(true);
+    createSaleTicket.mockResolvedValue({ id: 900 });
+
+    const result = await approveScannerCartTransfer(5, { id: 14 });
+
+    expect(claimCartTransferForApproval).toHaveBeenCalledWith(5, 14);
+    expect(createSaleTicket).toHaveBeenCalledWith(expect.objectContaining({
+      external_id: 'caja2-transfer-5',
+      user_id: 14,
+      shift_id: 501,
+      total_amount: 200
+    }));
+    expect(setCartTransferSaleId).toHaveBeenCalledWith(5, 900);
+    expect(result).toEqual({ id: 5, saleId: 900 });
+  });
+
+  it('reaprueba una transferencia rechazada (mismo flujo que aprobar)', async () => {
+    findCartTransferById.mockResolvedValue(pendingTransfer({ status: 'rejected' }));
+    findOpenScannerShiftByDate.mockResolvedValue({ id: 501 });
+    claimCartTransferForApproval.mockResolvedValue(true);
+    createSaleTicket.mockResolvedValue({ id: 901 });
+
+    const result = await approveScannerCartTransfer(5, { id: 14 });
+
+    expect(result).toEqual({ id: 5, saleId: 901 });
+  });
+
+  it('rechaza aprobar una transferencia ya aceptada, sin tocar turno ni cliente', async () => {
+    findCartTransferById.mockResolvedValue(pendingTransfer({ status: 'accepted' }));
+
+    await expect(approveScannerCartTransfer(5, { id: 14 })).rejects.toMatchObject({ statusCode: 409 });
+    expect(findOpenScannerShiftByDate).not.toHaveBeenCalled();
+    expect(claimCartTransferForApproval).not.toHaveBeenCalled();
+  });
+
+  it('no deja aprobar sin turno abierto, y no reclama la transferencia (queda intacta para reintentar)', async () => {
+    findCartTransferById.mockResolvedValue(pendingTransfer());
+    findOpenScannerShiftByDate.mockResolvedValue(null);
+
+    await expect(approveScannerCartTransfer(5, { id: 14 })).rejects.toMatchObject({
+      message: 'Abrir turno antes de aprobar',
+      statusCode: 409
+    });
+    expect(claimCartTransferForApproval).not.toHaveBeenCalled();
+    expect(createSaleTicket).not.toHaveBeenCalled();
+  });
+
+  it('valida que el cliente siga activo y habilitado para cuenta corriente', async () => {
+    findCartTransferById.mockResolvedValue(pendingTransfer({ customerId: 3, paymentMethod: 'cuenta' }));
+    findOpenScannerShiftByDate.mockResolvedValue({ id: 501 });
+    findCustomerById.mockResolvedValue({ id: 3, is_active: 1, allows_account_sales: 0 });
+
+    await expect(approveScannerCartTransfer(5, { id: 14 })).rejects.toMatchObject({
+      message: 'Este cliente no tiene habilitada la cuenta corriente',
+      statusCode: 400
+    });
+    expect(claimCartTransferForApproval).not.toHaveBeenCalled();
+  });
+
+  it('si dos aprobaciones casi simultaneas compiten, la que pierde la carrera corta con 409 sin crear venta', async () => {
+    findCartTransferById.mockResolvedValue(pendingTransfer());
+    findOpenScannerShiftByDate.mockResolvedValue({ id: 501 });
+    claimCartTransferForApproval.mockResolvedValue(false);
+
+    await expect(approveScannerCartTransfer(5, { id: 14 })).rejects.toMatchObject({ statusCode: 409 });
+    expect(createSaleTicket).not.toHaveBeenCalled();
+  });
+
+  it('si createSaleTicket falla despues de reclamar, revierte la transferencia a su estado anterior', async () => {
+    findCartTransferById.mockResolvedValue(pendingTransfer({ status: 'rejected' }));
+    findOpenScannerShiftByDate.mockResolvedValue({ id: 501 });
+    claimCartTransferForApproval.mockResolvedValue(true);
+    createSaleTicket.mockRejectedValue(new Error('db explotada'));
+
+    await expect(approveScannerCartTransfer(5, { id: 14 })).rejects.toThrow('db explotada');
+    expect(revertCartTransferApproval).toHaveBeenCalledWith(5, 'rejected');
+  });
+});
+
+describe('rejectScannerCartTransfer', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('rechaza una transferencia pendiente', async () => {
+    rejectCartTransfer.mockResolvedValue(true);
+
+    const result = await rejectScannerCartTransfer(5, { id: 14 });
+
+    expect(rejectCartTransfer).toHaveBeenCalledWith(5, 14);
+    expect(result).toEqual({ id: 5 });
+  });
+
+  it('no deja rechazar una que ya no esta pendiente', async () => {
+    rejectCartTransfer.mockResolvedValue(false);
+
+    await expect(rejectScannerCartTransfer(5, { id: 14 })).rejects.toMatchObject({ statusCode: 409 });
   });
 });

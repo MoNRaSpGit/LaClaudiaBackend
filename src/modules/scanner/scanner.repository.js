@@ -2032,28 +2032,41 @@ export async function markStockRequestResolved(requestId, resolvedByUserId) {
   return Number(result?.affectedRows || 0);
 }
 
+const CART_TRANSFER_SELECT_COLUMNS = `
+  id, items_json, total_amount, payment_method, customer_id, points_used,
+  status, created_by_user_id, accepted_by_user_id, sale_id,
+  rejected_by_user_id, rejected_at, created_at, accepted_at
+`;
+
 function mapCartTransferRow(row) {
   const items = typeof row.items_json === 'string' ? JSON.parse(row.items_json) : row.items_json;
   return {
     id: Number(row.id),
     items: Array.isArray(items) ? items : [],
     totalAmount: Number(row.total_amount || 0),
+    paymentMethod: row.payment_method || null,
+    customerId: row.customer_id != null ? Number(row.customer_id) : null,
+    pointsUsed: Number(row.points_used || 0),
     status: row.status,
     createdByUserId: row.created_by_user_id != null ? Number(row.created_by_user_id) : null,
     acceptedByUserId: row.accepted_by_user_id != null ? Number(row.accepted_by_user_id) : null,
+    saleId: row.sale_id != null ? Number(row.sale_id) : null,
+    rejectedByUserId: row.rejected_by_user_id != null ? Number(row.rejected_by_user_id) : null,
+    rejectedAt: row.rejected_at || null,
     createdAt: row.created_at || null,
     acceptedAt: row.accepted_at || null
   };
 }
 
-export async function createCartTransfer({ items, totalAmount, createdByUserId }) {
+export async function createCartTransfer({ items, totalAmount, paymentMethod, customerId, pointsUsed, createdByUserId }) {
   const pool = getDbPoolOrThrow();
   const [result] = await pool.query(
     `
-      INSERT INTO scanner_cart_transfers (items_json, total_amount, status, created_by_user_id)
-      VALUES (?, ?, 'pending', ?)
+      INSERT INTO scanner_cart_transfers
+        (items_json, total_amount, payment_method, customer_id, points_used, status, created_by_user_id)
+      VALUES (?, ?, ?, ?, ?, 'pending', ?)
     `,
-    [JSON.stringify(items), totalAmount, createdByUserId]
+    [JSON.stringify(items), totalAmount, paymentMethod, customerId, pointsUsed, createdByUserId]
   );
   return Number(result?.insertId || 0);
 }
@@ -2062,7 +2075,7 @@ export async function listPendingCartTransfers() {
   const pool = getDbPoolOrThrow();
   const [rows] = await pool.query(
     `
-      SELECT id, items_json, total_amount, status, created_by_user_id, accepted_by_user_id, created_at, accepted_at
+      SELECT ${CART_TRANSFER_SELECT_COLUMNS}
       FROM scanner_cart_transfers
       WHERE status = 'pending'
       ORDER BY id ASC
@@ -2071,11 +2084,41 @@ export async function listPendingCartTransfers() {
   return rows.map(mapCartTransferRow);
 }
 
+// Historial para Panel de Control: todo, no solo lo pendiente, para poder ver
+// que se aprobo/rechazo y reaprobar un rechazo por error.
+export async function listCartTransfersHistory(limit = 200) {
+  const pool = getDbPoolOrThrow();
+  const [rows] = await pool.query(
+    `
+      SELECT ${CART_TRANSFER_SELECT_COLUMNS},
+        creator.username AS created_by_username,
+        acceptor.username AS accepted_by_username,
+        rejecter.username AS rejected_by_username,
+        c.name AS customer_name
+      FROM scanner_cart_transfers t
+      LEFT JOIN auth_users creator ON creator.id = t.created_by_user_id
+      LEFT JOIN auth_users acceptor ON acceptor.id = t.accepted_by_user_id
+      LEFT JOIN auth_users rejecter ON rejecter.id = t.rejected_by_user_id
+      LEFT JOIN customers c ON c.id = t.customer_id
+      ORDER BY t.id DESC
+      LIMIT ?
+    `,
+    [Number(limit) || 200]
+  );
+  return rows.map((row) => ({
+    ...mapCartTransferRow(row),
+    createdByUsername: row.created_by_username || null,
+    acceptedByUsername: row.accepted_by_username || null,
+    rejectedByUsername: row.rejected_by_username || null,
+    customerName: row.customer_name || null
+  }));
+}
+
 export async function findCartTransferById(transferId) {
   const pool = getDbPoolOrThrow();
   const [rows] = await pool.query(
     `
-      SELECT id, items_json, total_amount, status, created_by_user_id, accepted_by_user_id, created_at, accepted_at
+      SELECT ${CART_TRANSFER_SELECT_COLUMNS}
       FROM scanner_cart_transfers
       WHERE id = ?
       LIMIT 1
@@ -2085,18 +2128,60 @@ export async function findCartTransferById(transferId) {
   return rows.length ? mapCartTransferRow(rows[0]) : null;
 }
 
-// Solo acepta si todavia estaba pending (evita que dos "Caja 1" la acepten
-// dos veces si por error hay mas de una sesion de operario abierta a la vez).
-export async function acceptCartTransfer(transferId, acceptedByUserId) {
+// "Reclama" la transferencia para aprobarla: solo si todavia esta pending o
+// rechazada (reaprobar un rechazo por error), nunca si ya esta aceptada (evita
+// crear la venta dos veces). Se hace ANTES de crear la venta a proposito, para
+// que dos aprobaciones casi simultaneas no dupliquen el alta.
+export async function claimCartTransferForApproval(transferId, approvedByUserId) {
   const pool = getDbPoolOrThrow();
   const [result] = await pool.query(
     `
       UPDATE scanner_cart_transfers
       SET status = 'accepted', accepted_by_user_id = ?, accepted_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND status IN ('pending', 'rejected')
+      LIMIT 1
+    `,
+    [approvedByUserId, transferId]
+  );
+  return Number(result?.affectedRows || 0) > 0;
+}
+
+// Solo para el caso raro de que createSaleTicket falle justo despues de
+// reclamar la transferencia: la vuelve al estado que tenia antes (pending o
+// rejected) para que se pueda reintentar aprobar.
+export async function revertCartTransferApproval(transferId, previousStatus) {
+  const pool = getDbPoolOrThrow();
+  await pool.query(
+    `
+      UPDATE scanner_cart_transfers
+      SET status = ?, accepted_by_user_id = NULL, accepted_at = NULL
+      WHERE id = ?
+      LIMIT 1
+    `,
+    [previousStatus, transferId]
+  );
+}
+
+export async function setCartTransferSaleId(transferId, saleId) {
+  const pool = getDbPoolOrThrow();
+  await pool.query(
+    'UPDATE scanner_cart_transfers SET sale_id = ? WHERE id = ? LIMIT 1',
+    [saleId, transferId]
+  );
+}
+
+// Solo se puede rechazar mientras sigue pending (una vez aprobada ya genero
+// una venta real, no tiene sentido "rechazarla" despues).
+export async function rejectCartTransfer(transferId, rejectedByUserId) {
+  const pool = getDbPoolOrThrow();
+  const [result] = await pool.query(
+    `
+      UPDATE scanner_cart_transfers
+      SET status = 'rejected', rejected_by_user_id = ?, rejected_at = CURRENT_TIMESTAMP
       WHERE id = ? AND status = 'pending'
       LIMIT 1
     `,
-    [acceptedByUserId, transferId]
+    [rejectedByUserId, transferId]
   );
   return Number(result?.affectedRows || 0) > 0;
 }
