@@ -181,6 +181,18 @@ async function ensureScannerCartTransferApprovalColumns(pool) {
       AFTER rejected_by_user_id
     `
   );
+  // Solo para reimprimir el ticket con el vuelto correcto al aprobar - no se
+  // usa para nada contable (la plata ya la recibio Caja 2 en el momento).
+  await ensureColumn(
+    pool,
+    'scanner_cart_transfers',
+    'change_due',
+    `
+      ALTER TABLE scanner_cart_transfers
+      ADD COLUMN change_due DECIMAL(12,2) NULL
+      AFTER points_used
+    `
+  );
 }
 
 async function ensureSalesTicketPaymentMethodColumn(pool) {

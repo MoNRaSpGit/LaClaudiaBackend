@@ -1935,6 +1935,10 @@ export async function getScannerDiagnosticEvents(rawLimit) {
 export async function createScannerCartTransfer(rawPayload, authUser = {}) {
   const normalized = normalizeSalePayload(rawPayload);
   const createdByUserId = Number(authUser?.id) || null;
+  // Solo para reimprimir el ticket con el vuelto correcto cuando se aprueba -
+  // no afecta nada contable, por eso no pasa por normalizeSalePayload.
+  const parsedChangeDue = Number(rawPayload?.changeDue);
+  const changeDue = Number.isFinite(parsedChangeDue) && parsedChangeDue >= 0 ? parsedChangeDue : null;
 
   const transferId = await createCartTransfer({
     items: normalized.items,
@@ -1942,6 +1946,7 @@ export async function createScannerCartTransfer(rawPayload, authUser = {}) {
     paymentMethod: normalized.sale_payment_method,
     customerId: normalized.customer_id,
     pointsUsed: normalized.points_used,
+    changeDue,
     createdByUserId
   });
 
@@ -2070,6 +2075,7 @@ export async function approveScannerCartTransfer(rawTransferId, authUser = {}) {
     customerId: transfer.customerId,
     pointsUsed: transfer.pointsUsed,
     pointsEarned,
+    changeDue: transfer.changeDue,
     createdAt: sale.created_at
   };
 }

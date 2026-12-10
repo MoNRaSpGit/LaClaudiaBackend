@@ -235,9 +235,34 @@ describe('createScannerCartTransfer', () => {
       paymentMethod: 'efectivo',
       customerId: null,
       pointsUsed: 0,
+      changeDue: null,
       createdByUserId: 9
     });
     expect(result).toEqual({ id: 77, items: expect.any(Array), totalAmount: 200, paymentMethod: 'efectivo' });
+  });
+
+  it('guarda el vuelto (changeDue) cuando viene en el payload, para reimprimir el ticket al aprobar', async () => {
+    createCartTransfer.mockResolvedValue(78);
+
+    await createScannerCartTransfer({
+      paymentMethod: 'efectivo',
+      items: [{ nombre: 'Yerba', precio_venta: 100, quantity: 2 }],
+      changeDue: 50
+    }, { id: 9 });
+
+    expect(createCartTransfer).toHaveBeenCalledWith(expect.objectContaining({ changeDue: 50 }));
+  });
+
+  it('ignora un changeDue invalido (negativo o no numerico) y guarda null', async () => {
+    createCartTransfer.mockResolvedValue(79);
+
+    await createScannerCartTransfer({
+      paymentMethod: 'tarjeta',
+      items: [{ nombre: 'Yerba', precio_venta: 100, quantity: 2 }],
+      changeDue: -10
+    }, { id: 9 });
+
+    expect(createCartTransfer).toHaveBeenCalledWith(expect.objectContaining({ changeDue: null }));
   });
 });
 
@@ -250,6 +275,7 @@ describe('approveScannerCartTransfer', () => {
       paymentMethod: 'efectivo',
       customerId: null,
       pointsUsed: 0,
+      changeDue: 20,
       status: 'pending',
       ...overrides
     };
@@ -275,7 +301,7 @@ describe('approveScannerCartTransfer', () => {
       total_amount: 200
     }));
     expect(setCartTransferSaleId).toHaveBeenCalledWith(5, 900);
-    expect(result).toMatchObject({ id: 5, saleId: 900, totalAmount: 200, paymentMethod: 'efectivo' });
+    expect(result).toMatchObject({ id: 5, saleId: 900, totalAmount: 200, paymentMethod: 'efectivo', changeDue: 20 });
   });
 
   it('reaprueba una transferencia rechazada (mismo flujo que aprobar)', async () => {

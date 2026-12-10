@@ -2034,7 +2034,7 @@ export async function markStockRequestResolved(requestId, resolvedByUserId) {
 
 const CART_TRANSFER_SELECT_COLUMNS = `
   id, items_json, total_amount, payment_method, customer_id, points_used,
-  status, created_by_user_id, accepted_by_user_id, sale_id,
+  change_due, status, created_by_user_id, accepted_by_user_id, sale_id,
   rejected_by_user_id, rejected_at, created_at, accepted_at
 `;
 
@@ -2047,6 +2047,7 @@ function mapCartTransferRow(row) {
     paymentMethod: row.payment_method || null,
     customerId: row.customer_id != null ? Number(row.customer_id) : null,
     pointsUsed: Number(row.points_used || 0),
+    changeDue: row.change_due != null ? Number(row.change_due) : null,
     status: row.status,
     createdByUserId: row.created_by_user_id != null ? Number(row.created_by_user_id) : null,
     acceptedByUserId: row.accepted_by_user_id != null ? Number(row.accepted_by_user_id) : null,
@@ -2058,15 +2059,15 @@ function mapCartTransferRow(row) {
   };
 }
 
-export async function createCartTransfer({ items, totalAmount, paymentMethod, customerId, pointsUsed, createdByUserId }) {
+export async function createCartTransfer({ items, totalAmount, paymentMethod, customerId, pointsUsed, changeDue, createdByUserId }) {
   const pool = getDbPoolOrThrow();
   const [result] = await pool.query(
     `
       INSERT INTO scanner_cart_transfers
-        (items_json, total_amount, payment_method, customer_id, points_used, status, created_by_user_id)
-      VALUES (?, ?, ?, ?, ?, 'pending', ?)
+        (items_json, total_amount, payment_method, customer_id, points_used, change_due, status, created_by_user_id)
+      VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
     `,
-    [JSON.stringify(items), totalAmount, paymentMethod, customerId, pointsUsed, createdByUserId]
+    [JSON.stringify(items), totalAmount, paymentMethod, customerId, pointsUsed, changeDue, createdByUserId]
   );
   return Number(result?.insertId || 0);
 }
