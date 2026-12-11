@@ -2033,9 +2033,9 @@ export async function markStockRequestResolved(requestId, resolvedByUserId) {
 }
 
 const CART_TRANSFER_SELECT_COLUMNS = `
-  id, items_json, total_amount, payment_method, customer_id, points_used,
-  change_due, cash_received, status, created_by_user_id, accepted_by_user_id,
-  sale_id, rejected_by_user_id, rejected_at, created_at, accepted_at
+  t.id, t.items_json, t.total_amount, t.payment_method, t.customer_id, t.points_used,
+  t.change_due, t.cash_received, t.status, t.created_by_user_id, t.accepted_by_user_id,
+  t.sale_id, t.rejected_by_user_id, t.rejected_at, t.created_at, t.accepted_at
 `;
 
 function mapCartTransferRow(row) {
@@ -2078,9 +2078,9 @@ export async function listPendingCartTransfers() {
   const [rows] = await pool.query(
     `
       SELECT ${CART_TRANSFER_SELECT_COLUMNS}
-      FROM scanner_cart_transfers
-      WHERE status = 'pending'
-      ORDER BY id ASC
+      FROM scanner_cart_transfers t
+      WHERE t.status = 'pending'
+      ORDER BY t.id ASC
     `
   );
   return rows.map(mapCartTransferRow);
@@ -2121,8 +2121,8 @@ export async function findCartTransferById(transferId) {
   const [rows] = await pool.query(
     `
       SELECT ${CART_TRANSFER_SELECT_COLUMNS}
-      FROM scanner_cart_transfers
-      WHERE id = ?
+      FROM scanner_cart_transfers t
+      WHERE t.id = ?
       LIMIT 1
     `,
     [transferId]
