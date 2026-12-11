@@ -236,6 +236,7 @@ describe('createScannerCartTransfer', () => {
       customerId: null,
       pointsUsed: 0,
       changeDue: null,
+      cashReceived: null,
       createdByUserId: 9
     });
     expect(result).toEqual({ id: 77, items: expect.any(Array), totalAmount: 200, paymentMethod: 'efectivo' });
@@ -264,6 +265,31 @@ describe('createScannerCartTransfer', () => {
 
     expect(createCartTransfer).toHaveBeenCalledWith(expect.objectContaining({ changeDue: null }));
   });
+
+  it('guarda cuanto puso el cliente (cashReceived) junto con el vuelto', async () => {
+    createCartTransfer.mockResolvedValue(80);
+
+    await createScannerCartTransfer({
+      paymentMethod: 'efectivo',
+      items: [{ nombre: 'Yerba', precio_venta: 300, quantity: 1 }],
+      cashReceived: 1000,
+      changeDue: 700
+    }, { id: 9 });
+
+    expect(createCartTransfer).toHaveBeenCalledWith(expect.objectContaining({ cashReceived: 1000, changeDue: 700 }));
+  });
+
+  it('ignora un cashReceived invalido y guarda null', async () => {
+    createCartTransfer.mockResolvedValue(81);
+
+    await createScannerCartTransfer({
+      paymentMethod: 'tarjeta',
+      items: [{ nombre: 'Yerba', precio_venta: 100, quantity: 2 }],
+      cashReceived: -5
+    }, { id: 9 });
+
+    expect(createCartTransfer).toHaveBeenCalledWith(expect.objectContaining({ cashReceived: null }));
+  });
 });
 
 describe('approveScannerCartTransfer', () => {
@@ -276,6 +302,7 @@ describe('approveScannerCartTransfer', () => {
       customerId: null,
       pointsUsed: 0,
       changeDue: 20,
+      cashReceived: 220,
       status: 'pending',
       ...overrides
     };
@@ -301,7 +328,7 @@ describe('approveScannerCartTransfer', () => {
       total_amount: 200
     }));
     expect(setCartTransferSaleId).toHaveBeenCalledWith(5, 900);
-    expect(result).toMatchObject({ id: 5, saleId: 900, totalAmount: 200, paymentMethod: 'efectivo', changeDue: 20 });
+    expect(result).toMatchObject({ id: 5, saleId: 900, totalAmount: 200, paymentMethod: 'efectivo', changeDue: 20, cashReceived: 220 });
   });
 
   it('reaprueba una transferencia rechazada (mismo flujo que aprobar)', async () => {

@@ -1939,6 +1939,8 @@ export async function createScannerCartTransfer(rawPayload, authUser = {}) {
   // no afecta nada contable, por eso no pasa por normalizeSalePayload.
   const parsedChangeDue = Number(rawPayload?.changeDue);
   const changeDue = Number.isFinite(parsedChangeDue) && parsedChangeDue >= 0 ? parsedChangeDue : null;
+  const parsedCashReceived = Number(rawPayload?.cashReceived);
+  const cashReceived = Number.isFinite(parsedCashReceived) && parsedCashReceived >= 0 ? parsedCashReceived : null;
 
   const transferId = await createCartTransfer({
     items: normalized.items,
@@ -1947,6 +1949,7 @@ export async function createScannerCartTransfer(rawPayload, authUser = {}) {
     customerId: normalized.customer_id,
     pointsUsed: normalized.points_used,
     changeDue,
+    cashReceived,
     createdByUserId
   });
 
@@ -2076,6 +2079,7 @@ export async function approveScannerCartTransfer(rawTransferId, authUser = {}) {
     pointsUsed: transfer.pointsUsed,
     pointsEarned,
     changeDue: transfer.changeDue,
+    cashReceived: transfer.cashReceived,
     createdAt: sale.created_at
   };
 }

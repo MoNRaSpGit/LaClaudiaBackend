@@ -193,6 +193,18 @@ async function ensureScannerCartTransferApprovalColumns(pool) {
       AFTER points_used
     `
   );
+  // Igual que change_due: solo para el ticket, muestra cuanto puso el
+  // cliente ademas de cuanto vuelto se le dio.
+  await ensureColumn(
+    pool,
+    'scanner_cart_transfers',
+    'cash_received',
+    `
+      ALTER TABLE scanner_cart_transfers
+      ADD COLUMN cash_received DECIMAL(12,2) NULL
+      AFTER change_due
+    `
+  );
 }
 
 async function ensureSalesTicketPaymentMethodColumn(pool) {
