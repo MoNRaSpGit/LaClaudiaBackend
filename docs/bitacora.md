@@ -369,3 +369,14 @@ Estamos en etapa de consolidar logica de caja y ventas en frontend, para luego b
 - Rollback seguro: `9463be5` (antes de puntos), `eccf747` (antes de
   separar cuenta/puntos + cedula).
 - 63 tests backend OK (`npm test -- --run`).
+
+## 2026-12-14 - Fix "Data too long for thumbnail_url" al aprobar traslado de Caja 2
+
+- Hecho desde la sesion "Codigo1" (SaasPro).
+- Al aprobar un traslado de Caja 2 se insertan los items en sales_ticket_items, cuyo
+  thumbnail_url era TEXT (64 KB); una miniatura en base64 lo superaba -> "Data too long...row 2".
+- ensureCoreSchema.js: columna nueva MEDIUMTEXT + migracion idempotente
+  ensureSalesTicketItemsThumbnailWide (ALTER a MEDIUMTEXT si todavia es TEXT). Corre sola al
+  arrancar (db:prepare:core).
+- Rollback: 74da8e7.
+

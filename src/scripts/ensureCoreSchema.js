@@ -268,6 +268,17 @@ async function ensureSalesTicketShiftColumn(pool) {
   );
 }
 
+async function ensureSalesTicketItemsThumbnailWide(pool) {
+  const currentType = await getColumnType(pool, 'sales_ticket_items', 'thumbnail_url');
+  if (currentType && currentType !== 'text') {
+    console.log('[core-schema] sales_ticket_items.thumbnail_url ya es', currentType);
+    return;
+  }
+  // TEXT (64 KB) no alcanza para una miniatura en base64: se pasa a MEDIUMTEXT (16 MB).
+  await pool.query('ALTER TABLE sales_ticket_items MODIFY thumbnail_url MEDIUMTEXT NULL');
+  console.log('[core-schema] sales_ticket_items.thumbnail_url ampliado a MEDIUMTEXT');
+}
+
 async function ensureScannerShiftOpeningCashColumn(pool) {
   await ensureColumn(
     pool,
@@ -448,7 +459,7 @@ async function ensureTables(pool) {
       unit_price DECIMAL(12,2) NOT NULL DEFAULT 0,
       quantity INT UNSIGNED NOT NULL DEFAULT 1,
       line_total DECIMAL(12,2) NOT NULL DEFAULT 0,
-      thumbnail_url TEXT NULL,
+      thumbnail_url MEDIUMTEXT NULL,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -658,6 +669,7 @@ async function ensureConstraintsAndIndexes(pool) {
   await ensureSalesTicketShiftColumn(pool);
   await ensureScannerShiftOpeningCashColumn(pool);
   await ensureCustomerAccountPaymentCoveredItemsColumn(pool);
+  await ensureSalesTicketItemsThumbnailWide(pool);
   await ensureCustomerLoyaltyPointsBalanceColumn(pool);
   await ensureCustomerAllowsAccountSalesColumn(pool);
   await ensureCustomerCedulaColumn(pool);
