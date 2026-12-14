@@ -1521,6 +1521,7 @@ export async function listCustomerAccountPayments(customerId) {
         payment_method,
         amount,
         notes,
+        covered_items_snapshot,
         created_at
       FROM customer_account_payments
       WHERE customer_id = ?

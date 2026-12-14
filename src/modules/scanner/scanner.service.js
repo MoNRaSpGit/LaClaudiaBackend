@@ -1122,7 +1122,8 @@ export async function getScannerCustomerDetail(rawCustomerId) {
       paymentMethod: String(payment.payment_method || 'efectivo').trim(),
       amount: roundMoney(payment.amount),
       notes: String(payment.notes || '').trim(),
-      createdAt: toCanonicalIsoOrNull(payment.created_at)
+      createdAt: toCanonicalIsoOrNull(payment.created_at),
+      coveredItems: parseCoveredItemsSnapshot(payment.covered_items_snapshot)
     })),
     printableDebtItems
   };
