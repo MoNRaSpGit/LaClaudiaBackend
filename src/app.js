@@ -27,7 +27,10 @@ export function createApp() {
     })
   );
 
-  app.use(express.json());
+  // Los items de Caja 2 pueden llevar la miniatura del producto en base64:
+  // el limite por defecto de express (100kb) rechazaba esos carritos antes
+  // de que lleguen a la ruta, sin dejar rastro en los logs.
+  app.use(express.json({ limit: '15mb' }));
 
   app.get('/api', (_req, res) => {
     res.json({
