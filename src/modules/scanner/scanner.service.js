@@ -101,29 +101,6 @@ import {
   normalizeStockRequestUpdatePayload
 } from './scanner.model.js';
 
-function resolveThumbnailUrl(rawImage) {
-  if (!rawImage) {
-    return null;
-  }
-
-  if (typeof rawImage === 'string') {
-    const value = rawImage.trim();
-    if (!value) {
-      return null;
-    }
-    if (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('data:image')) {
-      return value;
-    }
-    return null;
-  }
-
-  if (Buffer.isBuffer(rawImage) && rawImage.length > 0) {
-    return `data:image/jpeg;base64,${rawImage.toString('base64')}`;
-  }
-
-  return null;
-}
-
 function toScannerProduct(product) {
   return {
     id: product.id,
@@ -133,8 +110,13 @@ function toScannerProduct(product) {
     categoria: product.categoria,
     barcode: product.barcode,
     barcode_normalized: product.barcode_normalized,
+    // La imagen ya no sale en listados/busqueda/ventas (quedo guardada en la
+    // columna "imagen" de la tabla, pero se dejo de consultar a proposito:
+    // los payloads de venta/Caja 2 la arrastraban en base64 y eso rompia
+    // limites de tamano). tiene_imagen sigue avisando si el producto tiene
+    // una foto cargada, por si hace falta mostrarla puntualmente mas adelante.
     tiene_imagen: Boolean(product.tiene_imagen),
-    thumbnail_url: resolveThumbnailUrl(product.imagen)
+    thumbnail_url: null
   };
 }
 
@@ -824,16 +806,14 @@ function aggregateRankingRows(rows) {
     const previous = byKey.get(key);
     const qty = Number(item?.qty || 0);
     const name = String(item?.name || '').trim() || key;
-    const thumbnailUrlFromTicket = resolveThumbnailUrl(item?.thumbnail_url);
-    const thumbnailUrlFromCatalog = resolveThumbnailUrl(item?.imagen);
-    const thumbnailUrl = thumbnailUrlFromTicket || thumbnailUrlFromCatalog || null;
 
     if (!previous) {
       byKey.set(key, {
         key,
         name,
         qty,
-        thumbnail_url: thumbnailUrl
+        // La imagen se saco de esta consulta a proposito (ver toScannerProduct).
+        thumbnail_url: null
       });
       return;
     }
@@ -841,9 +821,6 @@ function aggregateRankingRows(rows) {
     previous.qty += qty;
     if (!previous.name && name) {
       previous.name = name;
-    }
-    if (!previous.thumbnail_url && thumbnailUrl) {
-      previous.thumbnail_url = thumbnailUrl;
     }
   });
 

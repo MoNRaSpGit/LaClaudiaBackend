@@ -99,8 +99,7 @@ export async function findProductByBarcode(barcode) {
         categoria,
         barcode,
         barcode_normalized,
-        tiene_imagen,
-        imagen
+        tiene_imagen
       FROM ${tableName}
       WHERE barcode_normalized = ? OR barcode = ?
       LIMIT 1
@@ -127,8 +126,7 @@ export async function listProducts({ limit, query }) {
           categoria,
           barcode,
           barcode_normalized,
-          tiene_imagen,
-          imagen
+          tiene_imagen
         FROM ${tableName}
         WHERE nombre LIKE ?
         ORDER BY nombre ASC, id ASC
@@ -150,8 +148,7 @@ export async function listProducts({ limit, query }) {
         categoria,
         barcode,
         barcode_normalized,
-        tiene_imagen,
-        imagen
+        tiene_imagen
       FROM ${tableName}
       ORDER BY id ASC
       LIMIT ?
@@ -176,8 +173,7 @@ export async function findProductById(productId) {
         categoria,
         barcode,
         barcode_normalized,
-        tiene_imagen,
-        imagen
+        tiene_imagen
       FROM ${tableName}
       WHERE id = ?
       LIMIT 1
@@ -1209,7 +1205,6 @@ export async function listCustomerAccountPaymentMovementsBetween(startDate, endD
 
 export async function listRankingBetween(startDate, endDate, limit) {
   const pool = getDbPoolOrThrow();
-  const tableName = escapeId(env.productsTable);
   const [rows] = await pool.query(
     `
       SELECT
@@ -1218,12 +1213,9 @@ export async function listRankingBetween(startDate, endDate, limit) {
           ELSE CONCAT('product:', si.product_id)
         END AS ranking_key,
         MAX(si.product_name) AS name,
-        SUM(si.quantity) AS qty,
-        MAX(NULLIF(si.thumbnail_url, '')) AS thumbnail_url,
-        MAX(p.imagen) AS imagen
+        SUM(si.quantity) AS qty
       FROM sales_ticket_items si
       INNER JOIN sales_tickets st ON st.id = si.sale_id
-      LEFT JOIN ${tableName} p ON p.id = si.product_id
       WHERE st.status = 'confirmed'
         AND st.created_at >= ?
         AND st.created_at < ?
