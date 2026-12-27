@@ -110,6 +110,24 @@ export async function findProductByBarcode(barcode) {
   return rows[0] || null;
 }
 
+// Solo para el export de catalogo (codigo de barras + nombre + categoria,
+// sin precio/costo/stock/foto): a diferencia de listProducts no tiene limite
+// de 50, trae todo el catalogo de una.
+export async function listAllProductsCatalogBasics() {
+  const pool = getDbPoolOrThrow();
+  const tableName = escapeId(env.productsTable);
+
+  const [rows] = await pool.query(
+    `
+      SELECT barcode, nombre, categoria
+      FROM ${tableName}
+      ORDER BY id ASC
+    `
+  );
+
+  return rows;
+}
+
 export async function listProducts({ limit, query }) {
   const pool = getDbPoolOrThrow();
   const tableName = escapeId(env.productsTable);

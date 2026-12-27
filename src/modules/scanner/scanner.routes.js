@@ -25,6 +25,7 @@ import {
   scannerCustomerDetailController,
   scannerListDiagnosticEventsController,
   scannerListController,
+  scannerProductsCatalogExportController,
   scannerListCustomersController,
   scannerListStockRequestsController,
   scannerMonthlySummaryController,
@@ -75,6 +76,9 @@ router.get('/stock-requests', requirePermission(PERMISSIONS.STOCK_REQUEST_READ),
 router.put('/stock-requests/:id', requirePermission(PERMISSIONS.STOCK_REQUEST_UPDATE), scannerUpdateStockRequestController);
 router.put('/stock-requests/:id/resolve', requirePermission(PERMISSIONS.STOCK_REQUEST_RESOLVE), scannerResolveStockRequestController);
 router.get('/dashboard/ranking', requirePermission(PERMISSIONS.SCANNER_RANKING_READ), scannerTopSellingRankingController);
+// Solo admin: catalogo completo (barcode+nombre+categoria, nunca precio/costo/
+// stock/foto) para compartir con catalogos externos.
+router.get('/products/catalog-export', requirePermission(PERMISSIONS.SCANNER_DASHBOARD_READ), scannerProductsCatalogExportController);
 router.get('/dashboard', requirePermission(PERMISSIONS.SCANNER_DASHBOARD_READ), scannerDashboardController);
 router.get('/dashboard/initial-cash', requirePermission(PERMISSIONS.SCANNER_INITIAL_CASH_READ), scannerGetDashboardInitialCashController);
 router.get('/dashboard/initial-cash/preload', requirePermission(PERMISSIONS.SCANNER_INITIAL_CASH_READ), scannerGetDashboardInitialCashPreloadController);

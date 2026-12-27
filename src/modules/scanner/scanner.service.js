@@ -40,6 +40,7 @@ import {
   listScannerShiftsByDate,
   resetScannerShiftsByDate,
   listStockRequests,
+  listAllProductsCatalogBasics,
   listPaymentMovementsBetween,
   listProducts,
   listRankingBetween,
@@ -883,6 +884,25 @@ export async function lookupProductByBarcode(rawBarcode) {
   }
 
   return toScannerProduct(product);
+}
+
+// Catalogo basico para compartir entre proyectos (ej. un catalogo general de
+// almacen): solo codigo de barras, nombre y categoria, nunca precio, costo,
+// stock ni fotos.
+export async function getScannerProductsCatalogExport() {
+  const rows = await listAllProductsCatalogBasics();
+  const items = rows
+    .map((row) => ({
+      barcode: String(row.barcode || '').trim(),
+      nombre: String(row.nombre || '').trim(),
+      categoria: String(row.categoria || '').trim()
+    }))
+    .filter((item) => item.barcode && item.nombre);
+
+  return {
+    count: items.length,
+    items
+  };
 }
 
 export async function getScannerProducts(rawLimit, rawQuery) {
