@@ -41,7 +41,9 @@ import {
   scannerGetShiftStateController,
   scannerOpenShiftController,
   scannerCloseShiftController,
-  scannerResetShiftsController
+  scannerResetShiftsController,
+  scannerUpdateSalePaymentMethodController,
+  scannerVoidSaleController
 } from './scanner.controller.js';
 
 const router = Router();
@@ -69,6 +71,9 @@ router.get('/shifts/today', requirePermission(PERMISSIONS.SCANNER_DASHBOARD_READ
 router.post('/shifts/open', requirePermission(PERMISSIONS.SCANNER_SALE_CREATE), scannerOpenShiftController);
 router.post('/shifts/:id/close', requirePermission(PERMISSIONS.SCANNER_SALE_CREATE), scannerCloseShiftController);
 router.post('/shifts/reset', requirePermission(PERMISSIONS.SCANNER_DASHBOARD_UPDATE), scannerResetShiftsController);
+// Solo admin: corregir el medio de pago de una venta cargada mal, o anularla.
+router.patch('/sales/:id/payment-method', requirePermission(PERMISSIONS.SCANNER_DASHBOARD_UPDATE), scannerUpdateSalePaymentMethodController);
+router.delete('/sales/:id', requirePermission(PERMISSIONS.SCANNER_DASHBOARD_UPDATE), scannerVoidSaleController);
 router.post('/sales', requirePermission(PERMISSIONS.SCANNER_SALE_CREATE), scannerCreateSaleController);
 router.post('/diagnostic-events', requirePermission(PERMISSIONS.SCANNER_SALE_CREATE), scannerCreateDiagnosticEventController);
 router.post('/stock-requests', requirePermission(PERMISSIONS.STOCK_REQUEST_CREATE), scannerCreateStockRequestController);

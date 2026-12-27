@@ -36,7 +36,9 @@ import {
   updateScannerMonthlyWeekOverride,
   updateScannerDashboardInitialCash,
   updateScannerDashboardInitialCashPreload,
-  updateScannerProduct
+  updateScannerProduct,
+  updateScannerSalePaymentMethod,
+  voidScannerSale
 } from './scanner.service.js';
 import {
   addDashboardSubscriber,
@@ -155,6 +157,32 @@ export async function scannerCloseShiftController(req, res, next) {
     res.json({
       ok: true,
       shift
+    });
+    notifyDashboardChanged().catch(() => {});
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function scannerUpdateSalePaymentMethodController(req, res, next) {
+  try {
+    const sale = await updateScannerSalePaymentMethod(req.params.id, req.body || {});
+    res.json({
+      ok: true,
+      sale
+    });
+    notifyDashboardChanged().catch(() => {});
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function scannerVoidSaleController(req, res, next) {
+  try {
+    const sale = await voidScannerSale(req.params.id);
+    res.json({
+      ok: true,
+      sale
     });
     notifyDashboardChanged().catch(() => {});
   } catch (error) {

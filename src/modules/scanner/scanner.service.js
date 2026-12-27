@@ -17,6 +17,7 @@ import {
   findStockRequestById,
   findProductById,
   findProductByBarcode,
+  findSaleTicketById,
   findScannerShiftById,
   findOpenScannerShiftByDate,
   getDashboardInitialCashByDate,
@@ -59,6 +60,8 @@ import {
   upsertDashboardNextDayPreloadByDate,
   updateStockRequest,
   updateProductById,
+  updateSaleTicketPaymentMethod,
+  voidSaleTicket,
   openScannerShift,
   createCartTransfer,
   listPendingCartTransfers,
@@ -95,6 +98,7 @@ import {
   normalizeProductCreatePayload,
   normalizeProductUpdatePayload,
   normalizeSalePayload,
+  normalizeSalePaymentMethod,
   getShiftTypeLabel,
   normalizeShiftType,
   SHIFT_TYPES,
@@ -999,6 +1003,63 @@ export async function registerScannerSale(rawPayload) {
     }
     throw error;
   }
+}
+
+function normalizeSaleId(rawSaleId) {
+  const saleId = Number(rawSaleId);
+  if (!Number.isInteger(saleId) || saleId <= 0) {
+    const error = new Error('saleId invalido');
+    error.statusCode = 400;
+    throw error;
+  }
+  return saleId;
+}
+
+// Correccion desde Panel de Control: el admin puede ver que una venta quedo
+// marcada con el medio de pago equivocado (dijo efectivo y en realidad fue
+// tarjeta, etc.) y arreglarla sin tener que anularla y rehacerla.
+export async function updateScannerSalePaymentMethod(rawSaleId, rawPayload) {
+  const saleId = normalizeSaleId(rawSaleId);
+  const paymentMethod = normalizeSalePaymentMethod(rawPayload?.paymentMethod);
+
+  const sale = await findSaleTicketById(saleId);
+  if (!sale) {
+    const error = new Error('Venta no encontrada');
+    error.statusCode = 404;
+    throw error;
+  }
+  if (String(sale.status || '').trim() !== 'confirmed') {
+    const error = new Error('No se puede editar una venta anulada');
+    error.statusCode = 409;
+    throw error;
+  }
+  if (paymentMethod === 'cuenta' && sale.customer_id == null) {
+    const error = new Error('Esta venta no tiene cliente asociado: no se puede pasar a cuenta corriente');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  await updateSaleTicketPaymentMethod(saleId, paymentMethod);
+  return { id: saleId, paymentMethod };
+}
+
+// Anular una venta cargada por error (duplicada, no correspondia, etc.).
+export async function voidScannerSale(rawSaleId) {
+  const saleId = normalizeSaleId(rawSaleId);
+  const result = await voidSaleTicket(saleId);
+
+  if (!result.found) {
+    const error = new Error('Venta no encontrada');
+    error.statusCode = 404;
+    throw error;
+  }
+  if (result.alreadyVoided) {
+    const error = new Error('La venta ya estaba anulada');
+    error.statusCode = 409;
+    throw error;
+  }
+
+  return { id: saleId };
 }
 
 export async function createScannerCustomer(rawPayload) {

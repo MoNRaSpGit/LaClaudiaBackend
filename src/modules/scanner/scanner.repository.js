@@ -473,6 +473,148 @@ export async function createSaleTicket(salePayload) {
   }
 }
 
+export async function findSaleTicketById(saleId) {
+  const pool = getDbPoolOrThrow();
+  const [rows] = await pool.query(
+    `
+      SELECT id, external_id, customer_id, shift_id, sale_payment_method, total_amount,
+             points_used, points_earned, items_count, status
+      FROM sales_tickets
+      WHERE id = ?
+      LIMIT 1
+    `,
+    [saleId]
+  );
+  return rows[0] || null;
+}
+
+// Correccion de un error de carga (ej. se cobro con tarjeta pero se marco
+// efectivo): solo cambia el medio de pago, nada mas se mueve. El desglose
+// por medio de pago del turno se calcula en vivo filtrando por
+// sale_payment_method, asi que el cambio se refleja solo en el proximo
+// dashboard sin tocar ningun total acumulado.
+export async function updateSaleTicketPaymentMethod(saleId, paymentMethod) {
+  const pool = getDbPoolOrThrow();
+  const [result] = await pool.query(
+    `
+      UPDATE sales_tickets
+      SET sale_payment_method = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND status = 'confirmed'
+      LIMIT 1
+    `,
+    [paymentMethod, saleId]
+  );
+  return Number(result?.affectedRows || 0) > 0;
+}
+
+// Anula una venta cargada por error: no se borra la fila (queda como
+// auditoria), pero status='voided' la saca de todo lo que se calcula en vivo
+// filtrando por status='confirmed' (deuda de cuenta corriente, desglose por
+// medio de pago, ranking). Lo unico que no se recalcula solo son los
+// contadores acumulados del turno (sales_total/sales_count) y el saldo de
+// puntos del cliente, que si se revierten aca.
+export async function voidSaleTicket(saleId) {
+  const pool = getDbPoolOrThrow();
+  const connection = await pool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    const [saleRows] = await connection.query(
+      `
+        SELECT id, customer_id, shift_id, total_amount, points_used, points_earned, items_count, status
+        FROM sales_tickets
+        WHERE id = ?
+        LIMIT 1
+        FOR UPDATE
+      `,
+      [saleId]
+    );
+    const sale = saleRows[0];
+
+    if (!sale) {
+      await connection.rollback();
+      return { found: false, alreadyVoided: false };
+    }
+
+    if (String(sale.status || '').trim() !== 'confirmed') {
+      await connection.rollback();
+      return { found: true, alreadyVoided: true };
+    }
+
+    await connection.query(
+      `UPDATE sales_tickets SET status = 'voided', updated_at = CURRENT_TIMESTAMP WHERE id = ? LIMIT 1`,
+      [saleId]
+    );
+
+    const pointsUsed = Number(sale.points_used || 0);
+    const pointsEarned = Number(sale.points_earned || 0);
+    if (sale.customer_id != null && (pointsUsed > 0 || pointsEarned > 0)) {
+      const [customerRows] = await connection.query(
+        `SELECT id, loyalty_points_balance FROM customers WHERE id = ? LIMIT 1 FOR UPDATE`,
+        [sale.customer_id]
+      );
+      const customer = customerRows[0];
+      if (customer) {
+        let runningBalance = Number(customer.loyalty_points_balance || 0);
+
+        if (pointsUsed > 0) {
+          // Se le devuelven los puntos que esta venta le habia descontado.
+          runningBalance += pointsUsed;
+          await connection.query(
+            `
+              INSERT INTO customer_loyalty_movements (customer_id, sale_id, direction, points, balance_after)
+              VALUES (?, ?, 'earn', ?, ?)
+            `,
+            [sale.customer_id, saleId, pointsUsed, runningBalance]
+          );
+        }
+
+        if (pointsEarned > 0) {
+          // Se le sacan los puntos que esta venta le habia generado (sin
+          // bajar de 0 por si ya los gasto en otra compra mientras tanto).
+          runningBalance = Math.max(0, runningBalance - pointsEarned);
+          await connection.query(
+            `
+              INSERT INTO customer_loyalty_movements (customer_id, sale_id, direction, points, balance_after)
+              VALUES (?, ?, 'redeem', ?, ?)
+            `,
+            [sale.customer_id, saleId, pointsEarned, runningBalance]
+          );
+        }
+
+        await connection.query(
+          `UPDATE customers SET loyalty_points_balance = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? LIMIT 1`,
+          [runningBalance, sale.customer_id]
+        );
+      }
+    }
+
+    if (sale.shift_id != null) {
+      await connection.query(
+        `
+          UPDATE scanner_shifts
+          SET
+            sales_total = GREATEST(sales_total - ?, 0),
+            sales_count = GREATEST(sales_count - ?, 0),
+            updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+          LIMIT 1
+        `,
+        [sale.total_amount, sale.items_count, sale.shift_id]
+      );
+    }
+
+    await connection.commit();
+    return { found: true, alreadyVoided: false };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 export async function findScannerShiftById(shiftId) {
   const pool = getDbPoolOrThrow();
   const [rows] = await pool.query(

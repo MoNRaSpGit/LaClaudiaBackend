@@ -216,7 +216,7 @@ function normalizeQuantity(value) {
   return Math.max(1, Math.floor(parsed));
 }
 
-function normalizeSalePaymentMethod(value) {
+export function normalizeSalePaymentMethod(value) {
   const normalized = String(value || '').trim().toLowerCase();
   if (normalized === 'efectivo' || normalized === 'tarjeta' || normalized === 'cuenta') {
     return normalized;
