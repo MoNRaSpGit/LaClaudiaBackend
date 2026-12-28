@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import healthRoutes from './modules/health/health.routes.js';
 import scannerRoutes from './modules/scanner/scanner.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
@@ -23,6 +24,20 @@ export function createApp() {
         }
 
         callback(new Error(`Origen no permitido por CORS: ${origin}`));
+      }
+    })
+  );
+
+  // Comprime las respuestas normales (el dashboard de Panel de Control pesa
+  // ~44kb y JSON comprime muy bien) pero nunca el stream SSE del dashboard
+  // en vivo: si se bufferea para comprimir deja de llegar evento a evento.
+  app.use(
+    compression({
+      filter: (req, res) => {
+        if (req.path === '/api/scanner/dashboard/stream') {
+          return false;
+        }
+        return compression.filter(req, res);
       }
     })
   );
