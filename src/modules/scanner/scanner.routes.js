@@ -26,6 +26,7 @@ import {
   scannerListDiagnosticEventsController,
   scannerListController,
   scannerProductsCatalogExportController,
+  scannerProductSuggestionController,
   scannerListCustomersController,
   scannerListStockRequestsController,
   scannerMonthlySummaryController,
@@ -64,6 +65,9 @@ router.patch('/cart-transfers/:id/approve', requirePermission(PERMISSIONS.SCANNE
 router.patch('/cart-transfers/:id/reject', requirePermission(PERMISSIONS.SCANNER_CART_TRANSFER_MANAGE), scannerRejectCartTransferController);
 router.post('/customers/:id/payments', requirePermission(PERMISSIONS.CUSTOMER_PAYMENT_CREATE), scannerCreateCustomerAccountPaymentController);
 router.post('/products', requirePermission(PERMISSIONS.SCANNER_PRODUCT_CREATE), scannerCreateProductController);
+// Sugerencia de nombre desde la base general al abrir el alta de un codigo
+// no encontrado (el precio lo sigue poniendo siempre la persona).
+router.get('/products/suggest/:barcode', requirePermission(PERMISSIONS.SCANNER_PRODUCT_CREATE), scannerProductSuggestionController);
 router.put('/products/:id', requirePermission(PERMISSIONS.SCANNER_PRODUCT_UPDATE), scannerUpdateProductController);
 router.post('/live-state', requirePermission(PERMISSIONS.SCANNER_SALE_CREATE), scannerUpdateLiveStateController);
 router.get('/shifts/current', requirePermission(PERMISSIONS.SCANNER_SALE_CREATE), scannerGetShiftStateController);

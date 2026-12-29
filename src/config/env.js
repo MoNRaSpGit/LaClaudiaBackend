@@ -39,6 +39,10 @@ export const env = {
     sessionCleanupRetentionDays: parseInteger(process.env.AUTH_SESSION_CLEANUP_RETENTION_DAYS, 7, 1, 3650),
     sessionCleanupBatchSize: parseInteger(process.env.AUTH_SESSION_CLEANUP_BATCH_SIZE, 500, 10, 5000)
   },
+  generalCatalog: {
+    apiKey: process.env.GENERAL_CATALOG_API_KEY || '',
+    baseUrl: process.env.GENERAL_CATALOG_API_URL || 'https://saasproback.onrender.com/api/v1/general-catalog'
+  },
   db: {
     host: process.env.DB_HOST || '',
     port: Number(process.env.DB_PORT || 3306),

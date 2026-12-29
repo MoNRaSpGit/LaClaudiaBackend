@@ -21,6 +21,7 @@ import {
   getScannerTopSellingRanking,
   getScannerProducts,
   getScannerProductsCatalogExport,
+  getScannerProductSuggestion,
   getUserStockRequests,
   lookupProductByBarcode,
   registerScannerCashDeposit,
@@ -55,6 +56,18 @@ export async function scannerLookupController(req, res, next) {
     res.json({
       ok: true,
       item: product
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function scannerProductSuggestionController(req, res, next) {
+  try {
+    const data = await getScannerProductSuggestion(req.params.barcode);
+    res.json({
+      ok: true,
+      ...data
     });
   } catch (error) {
     next(error);

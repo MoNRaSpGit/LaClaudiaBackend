@@ -72,6 +72,7 @@ import {
   setCartTransferSaleId,
   rejectCartTransfer
 } from './scanner.repository.js';
+import { feedGeneralCatalog, suggestGeneralCatalogName } from './scanner.generalCatalog.js';
 import {
   annotateAccountSalesSettlement,
   buildCoveredItemsSnapshot,
@@ -940,7 +941,25 @@ export async function createScannerProduct(rawPayload) {
   });
 
   const created = await findProductById(productId);
+
+  // En segundo plano, sin esperar: nunca debe demorar ni romper el alta local.
+  feedGeneralCatalog(normalized.barcode, normalized.nombre);
+
   return toScannerProduct(created);
+}
+
+// Sugerencia de nombre desde la base general para un codigo que La Claudia no
+// tiene. El precio lo sigue poniendo siempre la persona.
+export async function getScannerProductSuggestion(rawBarcode) {
+  const barcode = normalizeBarcode(rawBarcode);
+  if (!barcode) {
+    const error = new Error('Barcode requerido');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const name = await suggestGeneralCatalogName(barcode);
+  return { name };
 }
 
 export async function updateScannerProduct(rawProductId, rawPayload) {
