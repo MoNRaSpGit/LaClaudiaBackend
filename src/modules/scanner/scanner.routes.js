@@ -26,6 +26,7 @@ import {
   scannerListDiagnosticEventsController,
   scannerListController,
   scannerProductsCatalogExportController,
+  scannerProductsCatalogExportWithPriceController,
   scannerProductSuggestionController,
   scannerListCustomersController,
   scannerListStockRequestsController,
@@ -88,6 +89,8 @@ router.get('/dashboard/ranking', requirePermission(PERMISSIONS.SCANNER_RANKING_R
 // Solo admin: catalogo completo (barcode+nombre+categoria, nunca precio/costo/
 // stock/foto) para compartir con catalogos externos.
 router.get('/products/catalog-export', requirePermission(PERMISSIONS.SCANNER_DASHBOARD_READ), scannerProductsCatalogExportController);
+// Variante puntual con precio de venta actual (ver comentario en el service).
+router.get('/products/catalog-export-with-price', requirePermission(PERMISSIONS.SCANNER_DASHBOARD_READ), scannerProductsCatalogExportWithPriceController);
 router.get('/dashboard', requirePermission(PERMISSIONS.SCANNER_DASHBOARD_READ), scannerDashboardController);
 router.get('/dashboard/initial-cash', requirePermission(PERMISSIONS.SCANNER_INITIAL_CASH_READ), scannerGetDashboardInitialCashController);
 router.get('/dashboard/initial-cash/preload', requirePermission(PERMISSIONS.SCANNER_INITIAL_CASH_READ), scannerGetDashboardInitialCashPreloadController);

@@ -128,6 +128,21 @@ export async function listAllProductsCatalogBasics() {
   return rows;
 }
 
+export async function listAllProductsCatalogBasicsWithPrice() {
+  const pool = getDbPoolOrThrow();
+  const tableName = escapeId(env.productsTable);
+
+  const [rows] = await pool.query(
+    `
+      SELECT barcode, nombre, categoria, precio_venta
+      FROM ${tableName}
+      ORDER BY id ASC
+    `
+  );
+
+  return rows;
+}
+
 export async function listProducts({ limit, query }) {
   const pool = getDbPoolOrThrow();
   const tableName = escapeId(env.productsTable);

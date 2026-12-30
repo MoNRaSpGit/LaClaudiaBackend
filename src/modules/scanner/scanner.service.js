@@ -42,6 +42,7 @@ import {
   resetScannerShiftsByDate,
   listStockRequests,
   listAllProductsCatalogBasics,
+  listAllProductsCatalogBasicsWithPrice,
   listPaymentMovementsBetween,
   listProducts,
   listRankingBetween,
@@ -902,6 +903,30 @@ export async function getScannerProductsCatalogExport() {
       nombre: String(row.nombre || '').trim(),
       categoria: String(row.categoria || '').trim()
     }))
+    .filter((item) => item.barcode && item.nombre);
+
+  return {
+    count: items.length,
+    items
+  };
+}
+
+// Variante puntual, solo lectura, con precio de venta actual: pedida para
+// completar la base general en otro comercio. No se usa en la alta
+// automatica ni en el feed en segundo plano (eso nunca manda precio).
+export async function getScannerProductsCatalogExportWithPrice() {
+  const rows = await listAllProductsCatalogBasicsWithPrice();
+  const items = rows
+    .map((row) => {
+      const precioRaw = row.precio_venta;
+      const precio = precioRaw != null && Number.isFinite(Number(precioRaw)) ? Number(precioRaw) : null;
+      return {
+        barcode: String(row.barcode || '').trim(),
+        nombre: String(row.nombre || '').trim(),
+        categoria: String(row.categoria || '').trim(),
+        precio: precio != null && precio > 0 ? precio : null
+      };
+    })
     .filter((item) => item.barcode && item.nombre);
 
   return {
